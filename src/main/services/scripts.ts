@@ -16,6 +16,8 @@ import type { ClientsRepo } from '../db/repos/clients'
 import type { ContentRepo } from '../db/repos/content'
 import type { ScriptsRepo } from '../db/repos/scripts'
 import type { ClaudeService } from '../ai/claude'
+import type { ResearchRepo } from '../db/repos/research'
+import { noteForScripts } from '@shared/research'
 
 const LANGUAGE_NAMES = { en: 'English', hi: 'Hindi (Devanagari script)', hinglish: 'Hinglish (Hindi in Roman script mixed with English)' }
 
@@ -78,6 +80,8 @@ export interface ScriptServiceDeps {
   content: ContentRepo
   clients: ClientsRepo
   briefs: BriefsRepo
+  /** When given, the client's newest research note goes into every new script. */
+  research?: ResearchRepo
 }
 
 /** Script writing on top of the Claude service. Every result is saved as a new version. */
@@ -109,6 +113,10 @@ export function createScriptService(d: ScriptServiceDeps) {
           mode: 'full',
           content: { title: item.title, hookIdea: item.hook, angle: item.angle, format: item.format, notes: item.notes },
           brief: brief && { goal: brief.goal, platform: brief.platform, format: brief.format, keyMessage: brief.keyMessage, cta: brief.cta },
+          research: (() => {
+            const note = d.research?.latest(client.id)
+            return note ? noteForScripts(note) : undefined
+          })(),
           language: g.language,
           duration_seconds: g.durationS,
           direction: g.direction

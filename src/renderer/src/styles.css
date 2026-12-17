@@ -248,3 +248,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-2); }
 .vst-failed, .vst-rejected { color: var(--err); }
 .vst-approved { color: var(--ok); }
 .center-note { display: grid; place-items: center; height: 100%; padding: 20px; text-align: center; }
+
+/* Phase 5: research */
+.pick-list { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; gap: 8px; max-height: 260px; overflow: auto; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.check-row input[type='checkbox'] { width: auto; flex: none; }
+.ad-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ad-text { margin: 0; font-size: 13px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.gap-row { display: flex; align-items: flex-start; gap: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.stack.tight { gap: 6px; }
+.note-card h3 { margin: 0; }
+button.link { background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer; }

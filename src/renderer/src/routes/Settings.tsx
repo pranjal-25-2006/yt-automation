@@ -4,6 +4,7 @@ import { ASPECTS, LANGUAGES, type Settings } from '@shared/schemas'
 import { api, unwrap } from '../lib/api'
 import { ModelSettings } from '../components/ModelSettings'
 import { VideoEngine } from '../components/VideoEngine'
+import { MetaSettings } from '../components/MetaSettings'
 
 export function SettingsPage({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null)
@@ -136,6 +137,8 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
       </section>
 
       <ModelSettings settings={settings} busy={busy} onSave={(patch) => update(patch)} />
+
+      <MetaSettings settings={settings} onChange={onChange} />
 
       <section className="card stack">
         <h2>Video engine</h2>

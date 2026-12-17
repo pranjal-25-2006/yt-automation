@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 4 (this version): video templates, live preview and phone-ready MP4 export, on top of Phase 3.**
+Built in phases. **Phase 5 (this version): research notes from references, competitors and the Meta Ad Library, on top of Phase 4.**
 
 ## Run it
 
@@ -157,6 +157,34 @@ under the free licence. Check the terms at remotion.dev/license before selling t
 Database migration `0004_video` adds the media library, caption tracks, video versions with their
 render state, and the video approval triggers. It upgrades a Phase 3 database in place.
 
+## Phase 5: what works (research)
+
+- **Research tab** on each client. Tick the reference links and files and the competitors to use, add
+  an optional focus ("wedding season hooks"), and "Make a research note". Claude (Standard tier,
+  `prompts/research-summary.md`) returns a structured note: summary, recurring hooks, formats, offers,
+  visual style and 3 to 6 gaps the brand can use, each citing its source (R1, C2, A3). The answer is
+  checked with Zod and retried once; nothing is saved if it fails. Budgets and the override work as in
+  Phase 3, and the cost is logged under "research".
+- **What Claude sees.** Links are sent as the link plus your tags and notes; the app never opens or
+  scrapes them, Instagram included. Files in the client's media folder are sent as content: up to 8
+  images (5 MB each), 3 PDFs (10 MB each) and text files (.txt, .md, .csv, .json, .srt, .vtt, 60,000
+  characters in all). Video and audio files are skipped and listed under "Skipped" on the note.
+- **Meta Ad Library search** with the user's own access token (Settings > Meta Ad Library; kept in the
+  OS keychain, never in the database or the log). Search a competitor's Page (paste its Ad Library link
+  or Page id on the competitor) or keywords, by country and active/inactive. Results are saved to the
+  client; each can be included or left out of the next note, removed, or opened on Meta's public Ad
+  Library page. The app asks the Graph API for ad text, dates, platforms and EU reach only, never the
+  snapshot link, because that link carries the token.
+- **Meta's limit.** The API only returns ordinary commercial ads that reached the EU (and political or
+  social-issue ads everywhere). Ads shown only in India won't come back. For those, open the Ad Library
+  website and save the ads you like as reference links or screenshots.
+- **Notes feed scripts.** "Add as idea" turns a gap into an idea card with its hook. "Write script with
+  Claude" now includes the client's newest research note in what it sends.
+- Notes can be renamed, copied as Markdown, expanded and deleted.
+
+Database migration `0005_research` adds title, structured data, sources and focus to research notes,
+and a `library_ads` table. It upgrades a Phase 4 database in place; older plain notes still show.
+
 ## Data folder
 
 | OS | Location |
@@ -219,6 +247,14 @@ tests/         Vitest unit tests
   files added; a product showcase filled, previewed, rendered to MP4 (1080×1920, 11 s, 3.1 MB), played
   back, sent for review and approved from the card, which locked it; a text explainer previewed at 4:5;
   a talking head previewed from footage; the sample render in Settings passed.
+- Phase 5 tests (fake Meta and Anthropic APIs, no real calls): Page id parsing, the Graph request
+  (country list, Page vs keyword search, no snapshot field), ad clean-up, Meta errors in plain words
+  without the token, refreshing saved ads, competitor search by Page or name, what is sent to Claude
+  (links, text, an image block, a skipped video, source labels), refusing empty picks and another
+  client's material, bad output saved as nothing, budget block and override, gap to idea, research in
+  script requests, old notes, the prompt's examples against the schema, and the research IPC calls.
+  123 tests in all.
+- Not yet run: a real Ad Library search (needs your Meta token; tested with a fake API).
 - Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
   a stand-in). The first real run will be on your laptop.
 - Not yet run: the paid eval against the real API.
@@ -226,5 +262,5 @@ tests/         Vitest unit tests
 
 ## Coming next
 
-5 research · 6 posting (manual export, Buffer, Zernio, Meta) · 7 analytics and reports ·
+6 posting (manual export, Buffer, Zernio, Meta) · 7 analytics and reports ·
 8 custom animation mode · 9 installers and auto-update.

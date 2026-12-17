@@ -5,6 +5,7 @@ import type {
   Task, TaskFilter, TaskInput
 } from './crm'
 import type { AiResult, BudgetStatus, CostSummary, EditScriptInput, GenerateScriptInput, RegenerateSectionInput, ScriptVersion } from './ai'
+import type { AdSearchInput, AdSearchResult, LibraryAd, MakeNoteInput, ResearchNote } from './research'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
 
 export interface CaptionTrackInfo {
@@ -164,6 +165,25 @@ export interface RendererApi {
   jobs: {
     get(id: string): Promise<Result<JobInfo | null>>
   }
+  research: {
+    /** Research notes for a client, newest first. */
+    notes(clientId: string): Promise<Result<ResearchNote[]>>
+    /** Calls Claude. Fails with a message starting BUDGET_BLOCKED: when the client is over budget. */
+    make(input: MakeNoteInput): Promise<Result<AiResult<ResearchNote>>>
+    rename(input: { noteId: string; title: string }): Promise<Result<ResearchNote>>
+    remove(noteId: string): Promise<Result<true>>
+    /** Puts one gap from a note on the board as an idea card. */
+    toIdea(input: { noteId: string; gapIndex: number }): Promise<Result<ContentItem>>
+    /** Saved Ad Library ads for a client. */
+    ads(clientId: string): Promise<Result<LibraryAd[]>>
+    /** Searches the public Meta Ad Library with the saved token and saves the results. */
+    searchAds(input: AdSearchInput): Promise<Result<AdSearchResult>>
+    setAdIncluded(adId: string, included: boolean): Promise<Result<LibraryAd>>
+    removeAd(adId: string): Promise<Result<true>>
+    /** Checks the saved Meta token with a one-ad search. */
+    testMeta(): Promise<Result<{ ok: true; found: number }>>
+    openAd(adId: string): Promise<Result<true>>
+  }
 }
 
 export const CHANNELS = {
@@ -240,5 +260,16 @@ export const CHANNELS = {
   engineStatus: 'engine:status',
   engineCheckRender: 'engine:checkRender',
   enginePrepareWhisper: 'engine:prepareWhisper',
-  jobsGet: 'jobs:get'
+  jobsGet: 'jobs:get',
+  researchNotes: 'research:notes',
+  researchMake: 'research:make',
+  researchRename: 'research:rename',
+  researchRemove: 'research:remove',
+  researchToIdea: 'research:toIdea',
+  researchAds: 'research:ads',
+  researchSearchAds: 'research:searchAds',
+  researchSetAdIncluded: 'research:setAdIncluded',
+  researchRemoveAd: 'research:removeAd',
+  researchTestMeta: 'research:testMeta',
+  researchOpenAd: 'research:openAd'
 } as const

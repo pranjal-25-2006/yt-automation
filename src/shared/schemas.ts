@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DEFAULT_MODELS, DEFAULT_PRICES, modelsSchema, pricesSchema } from './ai'
+import { DEFAULT_META_GRAPH_VERSION, countryCodeSchema, metaGraphVersionSchema } from './research'
 
 export const LANGUAGES = ['en', 'hi', 'hinglish'] as const
 export const languageSchema = z.enum(LANGUAGES)
@@ -49,7 +50,11 @@ const settingsFields = {
   /** Model per tier. See shared/ai.ts. */
   aiModels: modelsSchema,
   /** USD per million tokens, per model. */
-  aiPrices: pricesSchema
+  aiPrices: pricesSchema,
+  /** Meta Graph API version used for Ad Library searches. */
+  metaGraphVersion: metaGraphVersionSchema,
+  /** Countries searched in the Ad Library unless a search picks others. */
+  adLibraryCountries: z.array(countryCodeSchema).min(1).max(10)
 }
 export const settingsSchema = z.object({
   inrPerUsd: settingsFields.inrPerUsd.default(85),
@@ -59,7 +64,9 @@ export const settingsSchema = z.object({
   onboardingDone: settingsFields.onboardingDone.default(false),
   approverName: settingsFields.approverName.default(''),
   aiModels: settingsFields.aiModels.default(() => ({ ...DEFAULT_MODELS })),
-  aiPrices: settingsFields.aiPrices.default(() => structuredClone(DEFAULT_PRICES))
+  aiPrices: settingsFields.aiPrices.default(() => structuredClone(DEFAULT_PRICES)),
+  metaGraphVersion: settingsFields.metaGraphVersion.default(DEFAULT_META_GRAPH_VERSION),
+  adLibraryCountries: settingsFields.adLibraryCountries.default(() => ['IN'])
 })
 export type Settings = z.infer<typeof settingsSchema>
 /**

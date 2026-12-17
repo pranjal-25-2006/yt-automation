@@ -38,12 +38,29 @@ export interface RunInput<T> {
   brandContext: string
   /** The per-call material, already wrapped in <client_material> tags. */
   userContent: string
+  /** Images and PDFs sent before the text (reference files). Sent again on the retry. */
+  attachments?: Attachment[]
   schema: ZodType<T>
   /** JSON schema sent to the API so the reply is valid JSON in the right shape. */
   jsonSchema: Record<string, unknown>
   /** Run even though the client is at or over its monthly budget. */
   override?: boolean
   maxTokens?: number
+}
+
+/** A reference image or PDF, already read from disk and base64 encoded. */
+export type Attachment =
+  | { type: 'image'; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'; data: string; label: string }
+  | { type: 'pdf'; data: string; label: string }
+
+function attachmentBlocks(atts: Attachment[]) {
+  const blocks: Array<Record<string, unknown>> = []
+  for (const a of atts) {
+    blocks.push({ type: 'text', text: `Attached file ${a.label}:` })
+    if (a.type === 'image') blocks.push({ type: 'image', source: { type: 'base64', media_type: a.mediaType, data: a.data } })
+    else blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: a.data }, title: a.label })
+  }
+  return blocks
 }
 
 export interface RunOutput<T> {
@@ -118,7 +135,14 @@ export function createClaudeService(d: ClaudeDeps) {
           model,
           max_tokens: input.maxTokens ?? MAX_TOKENS,
           system,
-          messages: [{ role: 'user', content: userText }],
+          messages: [
+            {
+              role: 'user',
+              content: input.attachments?.length
+                ? ([...attachmentBlocks(input.attachments), { type: 'text', text: userText }] as never)
+                : userText
+            }
+          ],
           output_config: { effort: TIER_EFFORT[input.tier], format: { type: 'json_schema', schema: input.jsonSchema } },
           ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {})
         })

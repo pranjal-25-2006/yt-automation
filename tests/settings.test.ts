@@ -13,7 +13,9 @@ describe('settings repo', () => {
       onboardingStep: 0,
       onboardingDone: false,
       aiModels: DEFAULT_MODELS,
-      aiPrices: DEFAULT_PRICES
+      aiPrices: DEFAULT_PRICES,
+      metaGraphVersion: 'v26.0',
+      adLibraryCountries: ['IN']
     })
   })
 

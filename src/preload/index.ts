@@ -103,7 +103,20 @@ const api: RendererApi = {
     checkRender: () => call(CHANNELS.engineCheckRender),
     prepareWhisper: (model) => call(CHANNELS.enginePrepareWhisper, model)
   },
-  jobs: { get: (id) => call(CHANNELS.jobsGet, id) }
+  jobs: { get: (id) => call(CHANNELS.jobsGet, id) },
+  research: {
+    notes: (clientId) => call(CHANNELS.researchNotes, clientId),
+    make: (input) => call(CHANNELS.researchMake, input),
+    rename: (input) => call(CHANNELS.researchRename, input),
+    remove: (id) => call(CHANNELS.researchRemove, id),
+    toIdea: (input) => call(CHANNELS.researchToIdea, input),
+    ads: (clientId) => call(CHANNELS.researchAds, clientId),
+    searchAds: (input) => call(CHANNELS.researchSearchAds, input),
+    setAdIncluded: (id, included) => call(CHANNELS.researchSetAdIncluded, id, included),
+    removeAd: (id) => call(CHANNELS.researchRemoveAd, id),
+    testMeta: () => call(CHANNELS.researchTestMeta),
+    openAd: (id) => call(CHANNELS.researchOpenAd, id)
+  }
 }
 
 contextBridge.exposeInMainWorld('api', api)

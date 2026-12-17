@@ -24,6 +24,8 @@ import type { VideoService } from './services/videos'
 import type { JobQueue } from './jobs/queue'
 import { aspectIdSchema, templateIdSchema, videoCreateSchema, videoFillSchema, videoUpdateSchema, WHISPER_MODELS } from '@shared/templates'
 import { KeychainUnavailableError, type Keychain } from './secrets/keychain'
+import type { ResearchRepo } from './db/repos/research'
+import type { ResearchService } from './services/research'
 import { registerSecret, type Logger } from './logger'
 
 export interface IpcDeps {
@@ -55,6 +57,8 @@ export interface IpcDeps {
   /** Runs fn in one database transaction (nested calls become savepoints). */
   transaction: <T>(fn: () => T) => T
   showInFolder: (path: string) => void
+  research: ResearchRepo
+  researchService: ResearchService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -85,7 +89,7 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.secretsHas]: (name) => d.keychain.has(secretNameSchema.parse(name)),
     [CHANNELS.secretsSet]: (name, value) => {
       const n = secretNameSchema.parse(name)
-      const v = n === 'anthropic_api_key' ? anthropicKeySchema.parse(value) : z.string().trim().min(1).max(4000).parse(value)
+      const v = n === 'anthropic_api_key' ? anthropicKeySchema.parse(value) : z.string().trim().min(1).max(4000).regex(/^\S+$/, 'Paste the token without spaces').parse(value)
       registerSecret(v)
       d.keychain.set(n, v)
       d.logger.info('secret saved', n)
@@ -288,6 +292,22 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     },
     [CHANNELS.enginePrepareWhisper]: async (model) => {
       await d.videoService.prepareWhisper(z.enum(WHISPER_MODELS).parse(model))
+      return true as const
+    },
+    [CHANNELS.researchNotes]: (cid) => d.research.notes(id.parse(cid)),
+    [CHANNELS.researchMake]: (input) => d.researchService.makeNote(input as never),
+    [CHANNELS.researchRename]: (input) => d.researchService.rename(input),
+    [CHANNELS.researchRemove]: (nid) => (d.research.removeNote(id.parse(nid)), true as const),
+    [CHANNELS.researchToIdea]: (input) => d.researchService.toIdea(input),
+    [CHANNELS.researchAds]: (cid) => d.research.ads(id.parse(cid)),
+    [CHANNELS.researchSearchAds]: (input) => d.researchService.searchAds(input as never),
+    [CHANNELS.researchSetAdIncluded]: (aid, included) => d.research.setIncluded(id.parse(aid), z.boolean().parse(included)),
+    [CHANNELS.researchRemoveAd]: (aid) => (d.research.removeAd(id.parse(aid)), true as const),
+    [CHANNELS.researchTestMeta]: () => d.researchService.testMeta(),
+    [CHANNELS.researchOpenAd]: async (aid) => {
+      const ad = d.research.ad(id.parse(aid))
+      if (!ad) throw new Error('Ad not found')
+      await d.openUrl(ad.libraryUrl)
       return true as const
     },
     [CHANNELS.jobsGet]: (jid) => {

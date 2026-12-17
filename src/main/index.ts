@@ -24,6 +24,8 @@ import { createVideosRepo } from './db/repos/videos'
 import { createVideoService } from './services/videos'
 import { startMediaServer, type MediaServer } from './video/media-server'
 import { loadWhisperDeps } from './video/whisper'
+import { createResearchRepo } from './db/repos/research'
+import { createResearchService } from './services/research'
 
 const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
 
@@ -96,7 +98,26 @@ app.whenReady().then(async () => {
       return k
     }
   })
-  const scriptService = createScriptService({ claude, scripts, content, clients, briefs })
+  const research = createResearchRepo(db)
+  const refs = createRefsRepo(db)
+  const competitors = createCompetitorsRepo(db)
+  const scriptService = createScriptService({ claude, scripts, content, clients, briefs, research })
+  const researchService = createResearchService({
+    research,
+    refs,
+    competitors,
+    clients,
+    content,
+    settings,
+    claude,
+    logger,
+    mediaDir: paths.media,
+    getMetaToken: () => {
+      const t = keychain.get('meta_access_token')
+      registerSecret(t)
+      return t
+    }
+  })
 
   // ---- video engine (Phase 4) ----
   const media = createMediaRepo(db)
@@ -137,8 +158,8 @@ app.whenReady().then(async () => {
     info: () => ({ version: app.getVersion(), platform: process.platform, dataDir: paths.root }),
     testKey: (k) => testAnthropicKey(k),
     briefs,
-    refs: createRefsRepo(db),
-    competitors: createCompetitorsRepo(db),
+    refs,
+    competitors,
     content,
     tasks: createTasksRepo(db),
     calendar: createCalendarRepo(db),
@@ -169,7 +190,9 @@ app.whenReady().then(async () => {
     videoService,
     jobs,
     transaction: (fn) => db.transaction(fn)(),
-    showInFolder: (p) => shell.showItemInFolder(p)
+    showInFolder: (p) => shell.showItemInFolder(p),
+    research,
+    researchService
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {

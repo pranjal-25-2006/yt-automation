@@ -5,10 +5,11 @@ import type { Client } from '@shared/schemas'
 import { ClientForm } from '../components/ClientForm'
 import { ErrorNote } from '../components/Modal'
 import { TaskQuickAdd } from '../components/TaskQuickAdd'
+import { ResearchPanel } from '../components/ResearchPanel'
 import { api, unwrap } from '../lib/api'
 import { blank, dueTone, shortDate, splitList } from '../lib/format'
 
-const TABS = ['Overview', 'Briefs', 'References', 'Competitors', 'Content', 'Tasks'] as const
+const TABS = ['Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Tasks'] as const
 type Tab = (typeof TABS)[number]
 const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
@@ -46,6 +47,7 @@ export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string
       {tab === 'Briefs' && <Briefs clientId={client.id} />}
       {tab === 'References' && <References clientId={client.id} />}
       {tab === 'Competitors' && <Competitors clientId={client.id} />}
+      {tab === 'Research' && <ResearchPanel clientId={client.id} onGoTo={setTab} />}
       {tab === 'Content' && <ContentList clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
       {tab === 'Tasks' && <ClientTasks clientId={client.id} />}
     </div>
@@ -261,7 +263,7 @@ function Competitors({ clientId }: { clientId: string }) {
   return (
     <div className="stack">
       <div className="row">
-        <p className="muted tiny grow">Write down who they compete with. Ad lookups through Meta's Ad Library come in Phase 5; nothing is scraped.</p>
+        <p className="muted tiny grow">Write down who they compete with. Save their Meta Ad Library Page link or id to search their public ads on the Research tab; nothing is scraped.</p>
         {!editing && <button className="btn primary" onClick={() => setEditing('new')}>Add competitor</button>}
       </div>
       {editing && <CompetitorForm clientId={clientId} initial={editing === 'new' ? undefined : editing} onDone={() => { setEditing(null); load() }} />}
@@ -309,7 +311,7 @@ function CompetitorForm({ clientId, initial, onDone }: { clientId: string; initi
         <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Competitor name" autoFocus /></label>
         <label className="field"><span>Handles</span><input value={handles} onChange={(e) => setHandles(e.target.value)} aria-label="Handles" placeholder="@brand, @brand.store" /></label>
       </div>
-      <label className="field"><span>Meta Ad Library page or id</span><input value={adLibrary} onChange={(e) => setAdLibrary(e.target.value)} aria-label="Ad Library" /></label>
+      <label className="field"><span>Meta Ad Library Page link or Page id</span><input value={adLibrary} onChange={(e) => setAdLibrary(e.target.value)} aria-label="Ad Library" placeholder="https://www.facebook.com/ads/library/?…view_all_page_id=123… or 123456789" /></label>
       <label className="field"><span>Notes</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Competitor notes" /></label>
       <ErrorNote error={error} />
       <div className="row"><span className="grow" />

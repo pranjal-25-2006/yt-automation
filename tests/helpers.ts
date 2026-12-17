@@ -19,6 +19,8 @@ import { createVideoService, type VideoServiceDeps } from '../src/main/services/
 import { createJobQueue } from '../src/main/jobs/queue'
 import { startMediaServer, type MediaServer } from '../src/main/video/media-server'
 import { join } from 'node:path'
+import { createResearchRepo } from '../src/main/db/repos/research'
+import { createResearchService } from '../src/main/services/research'
 
 export const memDb = () => openDatabase(':memory:')
 
@@ -35,12 +37,16 @@ export function repos(db: Database.Database) {
     usage: createUsageRepo(db),
     settings: createSettingsRepo(db),
     media: createMediaRepo(db),
-    videos: createVideosRepo(db)
+    videos: createVideosRepo(db),
+    research: createResearchRepo(db)
   }
 }
 
 /** Claude + script service wired to a fake fetch. No request leaves the machine. */
-export function aiStack(db: Database.Database, opts: { fetch?: typeof fetch; key?: string | null; now?: () => Date } = {}) {
+export function aiStack(
+  db: Database.Database,
+  opts: { fetch?: typeof fetch; key?: string | null; now?: () => Date; metaFetch?: typeof fetch; metaToken?: string | null; mediaDir?: string } = {}
+) {
   const r = repos(db)
   const claude = createClaudeService({
     usage: r.usage,
@@ -51,8 +57,22 @@ export function aiStack(db: Database.Database, opts: { fetch?: typeof fetch; key
     fetch: opts.fetch ?? (async () => { throw new Error('network disabled in tests') }),
     now: opts.now
   })
-  const scriptService = createScriptService({ claude, scripts: r.scripts, content: r.content, clients: r.clients, briefs: r.briefs })
-  return { ...r, claude, scriptService }
+  const scriptService = createScriptService({ claude, scripts: r.scripts, content: r.content, clients: r.clients, briefs: r.briefs, research: r.research })
+  const researchService = createResearchService({
+    research: r.research,
+    refs: r.refs,
+    competitors: r.competitors,
+    clients: r.clients,
+    content: r.content,
+    settings: r.settings,
+    claude,
+    logger: createLogger(),
+    mediaDir: opts.mediaDir ?? '/nonexistent-media',
+    getMetaToken: () => (opts.metaToken === undefined ? null : opts.metaToken),
+    fetch: opts.metaFetch ?? (async () => { throw new Error('network disabled in tests') }),
+    now: opts.now
+  })
+  return { ...r, claude, scriptService, researchService }
 }
 
 /** The Phase 2 IpcDeps, with fakes for the dialog and shell. */
@@ -85,7 +105,9 @@ export function crmDeps(db: Database.Database, mediaDir: string) {
       videoService: video.service,
       jobs: video.jobs,
       transaction: <T>(fn: () => T): T => db.transaction(fn)(),
-      showInFolder: (p: string) => void opened.push(`folder:${p}`)
+      showInFolder: (p: string) => void opened.push(`folder:${p}`),
+      research: ai.research,
+      researchService: ai.researchService
     }
   }
 }
