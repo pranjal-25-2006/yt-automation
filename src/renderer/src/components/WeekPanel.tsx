@@ -31,6 +31,7 @@ export function WeekPanel({ clientId, onOpenBoard }: { clientId: string; onOpenB
   const [scriptNote, setScriptNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [clientOk, setClientOk] = useState<Record<string, { by: string; at: string }>>({})
 
   const load = useCallback(async () => {
     const o = await unwrap(api.week.overview(clientId))
@@ -45,6 +46,8 @@ export function WeekPanel({ clientId, onOpenBoard }: { clientId: string; onOpenB
     })
     setSlotOf(next)
     setDest(o.destination?.kind === 'account' ? o.destination.accountId : o.destination ? 'manual' : '')
+    const ok = await api.dashboard.videoApprovals(clientId)
+    setClientOk(ok.ok ? ok.data : {})
     const conns = await unwrap(api.posting.connections(clientId))
     setAccounts(conns.flatMap((c) => c.accounts).filter((a) => a.enabled))
     const settings = await unwrap(api.settings.get())
@@ -180,7 +183,10 @@ export function WeekPanel({ clientId, onOpenBoard }: { clientId: string; onOpenB
             <input type="checkbox" checked={pickedVideos.has(v.contentItemId)} onChange={() => toggle(pickedVideos, v.contentItemId, setPickedVideos)} aria-label={`Approve ${v.title}`} />
             {urls[v.videoId] ? <video className="week-video" src={urls[v.videoId]} controls preload="metadata" /> : <div className="week-video" />}
             <div className="grow stack tight">
-              <strong>{v.title}</strong>
+              <strong>
+                {v.title}
+                {clientOk[v.videoId] && <span className="tag ok small-tag">Client approved ({clientOk[v.videoId]!.by})</span>}
+              </strong>
               <span className="muted tiny clamp">{v.caption || 'No caption yet'}</span>
               <label className="field">
                 <span>Slot (India time)</span>

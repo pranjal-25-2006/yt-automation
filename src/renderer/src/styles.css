@@ -269,3 +269,12 @@ button.link { background: none; border: 0; padding: 0; color: inherit; text-alig
 .week-row input[type='checkbox'] { width: auto; flex: none; margin-top: 4px; }
 .week-video { width: 90px; height: 160px; flex: none; border-radius: 8px; background: var(--panel-2); object-fit: cover; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.brief-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.brief-row p { margin: 0; }
+ul.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.ok-text { color: var(--ok); }
+.warn-text { color: #ffd166; }
+.small-tag { margin-left: 8px; }
+.tag.warn { color: #ffd166; }
+.tag.ok { color: var(--ok); border-color: rgba(62, 207, 142, 0.4); }
+code.select { user-select: all; font-size: 14px; }

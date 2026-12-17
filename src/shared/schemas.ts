@@ -56,7 +56,9 @@ const settingsFields = {
   /** Meta Graph API version used for Ad Library searches. */
   metaGraphVersion: metaGraphVersionSchema,
   /** Countries searched in the Ad Library unless a search picks others. */
-  adLibraryCountries: z.array(countryCodeSchema).min(1).max(10)
+  adLibraryCountries: z.array(countryCodeSchema).min(1).max(10),
+  /** Address of the client dashboard (a separate web app), or empty when not used. */
+  dashboardUrl: z.union([z.literal(''), z.string().trim().url().max(300).regex(/^https?:\/\//, 'Use an https:// address')])
 }
 export const settingsSchema = z.object({
   inrPerUsd: settingsFields.inrPerUsd.default(85),
@@ -69,7 +71,8 @@ export const settingsSchema = z.object({
   aiModels: settingsFields.aiModels.default(() => ({ ...DEFAULT_MODELS })),
   aiPrices: settingsFields.aiPrices.default(() => structuredClone(DEFAULT_PRICES)),
   metaGraphVersion: settingsFields.metaGraphVersion.default(DEFAULT_META_GRAPH_VERSION),
-  adLibraryCountries: settingsFields.adLibraryCountries.default(() => ['IN'])
+  adLibraryCountries: settingsFields.adLibraryCountries.default(() => ['IN']),
+  dashboardUrl: settingsFields.dashboardUrl.default('')
 })
 export type Settings = z.infer<typeof settingsSchema>
 /**
@@ -80,7 +83,7 @@ export const settingsPatchSchema = z.object(settingsFields).partial().strict()
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>
 
 /** Names of secrets the app may keep in the OS keychain. Nothing else can be stored. */
-export const SECRET_NAMES = ['anthropic_api_key', 'buffer_token', 'zernio_api_key', 'meta_access_token'] as const
+export const SECRET_NAMES = ['anthropic_api_key', 'buffer_token', 'zernio_api_key', 'meta_access_token', 'dashboard_sync_token', 'blob_token'] as const
 export const secretNameSchema = z.enum(SECRET_NAMES)
 export type SecretName = z.infer<typeof secretNameSchema>
 

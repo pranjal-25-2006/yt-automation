@@ -92,7 +92,7 @@ export function Pipeline({ settings, onSettings, clientId, onClientFilter }: Pro
           ))}
         </select>
         <span className="grow" />
-        <span className="tag" title="Scheduling and posting arrive in Phase 6, only for approved cards.">
+        <span className="tag" title="Only approved cards can be scheduled and posted.">
           Posting: {POSTING_STAGES.map((st) => `${byStage.get(st)!.length} ${PIPELINE_LABELS[st].toLowerCase()}`).join(' · ')}
         </span>
         <button className="btn primary" onClick={() => setAdding(true)} disabled={clients.length === 0}>New idea</button>

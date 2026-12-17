@@ -35,6 +35,9 @@ import { createPipelineRepo } from './db/repos/pipeline'
 import { createStylesRepo } from './db/repos/styles'
 import { createStyleService } from './services/styles'
 import { createWeekService } from './services/week'
+import { createDashboardRepo } from './db/repos/dashboard'
+import { createDashboardService } from './services/dashboard'
+import { blobUploader } from './services/blob-upload'
 import { createManualProvider } from './posting/manual'
 import { createBufferProvider } from './posting/buffer'
 import { createZernioProvider } from './posting/zernio'
@@ -237,6 +240,31 @@ app.whenReady().then(async () => {
     transaction: (fn) => db.transaction(fn)(),
     logger
   })
+  // ---- client dashboard (Phase 7) ----
+  const dashboard = createDashboardService({
+    repo: createDashboardRepo(db),
+    clients,
+    content,
+    scripts,
+    videos,
+    week,
+    startRun: (input) => runs.start(input),
+    settings: () => settings.get(),
+    secret: (name) => {
+      try {
+        const v = keychain.get(name)
+        if (v) registerSecret(v)
+        return v
+      } catch {
+        return null
+      }
+    },
+    transaction: (fn) => db.transaction(fn)(),
+    fetch: (...a) => fetch(...a),
+    upload: blobUploader,
+    logger
+  })
+  const dashboardTimer = setInterval(() => void dashboard.tick(), 2 * 60_000)
   jobs.register('pipeline', async (p) => {
     const { runId } = z.object({ runId: z.string().uuid() }).parse(p)
     queuedRuns.delete(runId)
@@ -305,7 +333,8 @@ app.whenReady().then(async () => {
     posting,
     runs,
     styles,
-    week
+    week,
+    dashboard
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {
@@ -333,6 +362,7 @@ app.whenReady().then(async () => {
   app.on('before-quit', () => {
     clearInterval(postingTimer)
     clearInterval(runsTimer)
+    clearInterval(dashboardTimer)
     jobs.stop()
     void mediaServer?.then((m) => m.close())
     db.close()

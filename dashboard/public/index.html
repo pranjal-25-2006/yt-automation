@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Content dashboard</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <strong id="brand">Content dashboard</strong>
+      <span class="grow"></span>
+      <span id="who" class="muted"></span>
+      <button id="logout" class="btn ghost hidden" type="button">Log out</button>
+    </header>
+
+    <main id="login-view" class="narrow hidden">
+      <h1>Log in</h1>
+      <p class="muted">Use the email and password your agency sent you.</p>
+      <form id="login-form" class="stack">
+        <label>Email<input name="email" type="email" autocomplete="username" required /></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
+        <button class="btn primary" type="submit">Log in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </main>
+
+    <main id="app-view" class="hidden">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="approve" type="button">To approve <span id="count" class="pill"></span></button>
+        <button class="tab" data-tab="brief" type="button">Send a brief</button>
+        <button class="tab" data-tab="history" type="button">History</button>
+        <button class="tab" data-tab="account" type="button">Account</button>
+      </nav>
+
+      <section id="tab-approve" class="stack">
+        <p class="muted">Scripts and videos your agency made for you. Approve them, or say what to change. Nothing is posted until it is approved.</p>
+        <div id="drafts" class="stack"></div>
+      </section>
+
+      <section id="tab-brief" class="stack hidden">
+        <p class="muted">Ask for something new: a theme, an offer, another style or voice. Your agency picks it up and the drafts come back here for you to approve.</p>
+        <form id="brief-form" class="stack card">
+          <label>What should we make?<textarea name="prompt" rows="4" maxlength="2000" required placeholder="Two reels on our new pastel lehengas, explainer style with 2D animation"></textarea></label>
+          <label>How many videos<input name="count" type="number" min="1" max="10" value="1" /></label>
+          <button class="btn primary" type="submit">Send brief</button>
+          <p id="brief-msg" class="muted" role="status"></p>
+        </form>
+        <h2>Your briefs</h2>
+        <div id="briefs" class="stack"></div>
+      </section>
+
+      <section id="tab-history" class="stack hidden">
+        <div id="history" class="stack"></div>
+      </section>
+
+      <section id="tab-account" class="stack hidden">
+        <form id="password-form" class="stack card narrow">
+          <h2>Change password</h2>
+          <label>Current password<input name="current" type="password" autocomplete="current-password" required /></label>
+          <label>New password (10 characters or more)<input name="next" type="password" minlength="10" autocomplete="new-password" required /></label>
+          <button class="btn" type="submit">Change password</button>
+          <p id="password-msg" class="muted" role="status"></p>
+        </form>
+      </section>
+    </main>
+
+    <template id="draft-tpl">
+      <article class="card stack draft">
+        <div class="row">
+          <span class="tag kind"></span>
+          <strong class="title grow"></strong>
+          <span class="muted slot"></span>
+        </div>
+        <video class="video hidden" controls preload="metadata" playsinline></video>
+        <p class="hook"></p>
+        <ol class="beats"></ol>
+        <p class="cta muted"></p>
+        <p class="caption muted"></p>
+        <div class="actions stack">
+          <textarea class="comment" rows="2" maxlength="2000" placeholder="What should change? (needed for changes)"></textarea>
+          <div class="row">
+            <button class="btn primary approve" type="button">Approve</button>
+            <button class="btn changes" type="button">Ask for changes</button>
+          </div>
+          <p class="error msg" role="alert"></p>
+        </div>
+        <p class="decided muted"></p>
+      </article>
+    </template>
+  </body>
+</html>

@@ -6,6 +6,7 @@ import { ModelSettings } from '../components/ModelSettings'
 import { VideoEngine } from '../components/VideoEngine'
 import { MetaSettings } from '../components/MetaSettings'
 import { ClaudeBackend } from '../components/ClaudeBackend'
+import { DashboardSettings } from '../components/DashboardSettings'
 
 export function SettingsPage({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null)
@@ -145,6 +146,8 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
       <ModelSettings settings={settings} busy={busy} onSave={(patch) => update(patch)} />
 
       <MetaSettings settings={settings} onChange={onChange} />
+
+      <DashboardSettings settings={settings} onChange={onChange} />
 
       <section className="card stack">
         <h2>Video engine</h2>

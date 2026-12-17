@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 6 (this version): scheduling approved videos through Buffer, Zernio, the client's own Meta app, or a manual export folder, on top of Phase 5.**
+Built in phases. **Phase 7 (this version): runs on your own Claude plan through Claude Code, a pipeline and style per client, weekly batch approval, and a client dashboard on Vercel, on top of Phase 6.**
 
 ## Run it
 
@@ -235,6 +235,52 @@ Database migration `0006_posting` adds `posting_connections`, links channels to 
 platform, time zone, who scheduled it, provider status, link, export folder and error to posts. It
 upgrades a Phase 5 database in place.
 
+## Phase 7: what works (your Claude plan, a pipeline per client, client dashboard)
+
+- **Use your Claude plan instead of an API key.** Settings (and onboarding) has a switch: "API key" or
+  "My Claude plan (Claude Code)". With the plan, the app runs the official `claude` command that you
+  have installed and signed in to on this laptop (`npm i -g @anthropic-ai/claude-code`, then `claude`
+  once to log in). It calls `claude -p` with JSON output, no tools, and API key variables removed, so
+  the call always comes from your plan. Plan runs are logged at no cost and skip the money budgets.
+  When the plan's limit is used up, runs wait and carry on later instead of failing.
+  Anthropic's terms let you use your own plan this way on your own laptop. They do not allow routing
+  other people's requests through your plan, so the app never runs a client's brief by itself (see below).
+- **Run tab per client.** One prompt ("3 reels for wedding season: trial fittings, pastel lehengas")
+  makes ideas, scripts and videos for that client. A run stops at Script review and Video review: a
+  person approves every script and every video. Runs pick up again after approvals and note cards they
+  can't finish (for example a missing photo). Each client has its own runs, style and posting accounts.
+- **Style tab: train once.** Describe what the client's videos should feel like; Claude also reads the
+  client's saved references and approved scripts and writes a style (tone, hooks, formats, look,
+  things to avoid, best template and length). You can edit it. Every run for that client follows it.
+  The same tab sets posting days and times, the weekly prompt and where approved videos go.
+- **Weekly auto run.** Switch it on per client and pick the day and hour (default Friday 10:00 IST).
+  While the app is open it makes next week's videos, one per open posting slot, and stops for review.
+- **This week tab: approve a week at once.** Tick the scripts and approve them together, then tick the
+  videos, check each slot and press "Approve and schedule". One confirmation lists every post, where
+  and when, before anything is scheduled. Each card still gets its own approval record, exactly like a
+  single approval on the board. No setting skips this.
+- **Client dashboard** (a small website in `dashboard/`, deployed by you on Vercel, see
+  [dashboard/README.md](dashboard/README.md)). On a client's Run tab you add logins for the client; the
+  app shows a temporary password once. The client logs in to see the scripts and videos waiting for
+  them, approve or ask for changes (with a comment), and send a brief such as "two explainer reels, 2D
+  animation, a female Hindi voice".
+  - The app syncs with the dashboard every 2 minutes while it is open, or on "Sync now".
+  - A client's script approval moves the card on, recorded as "Name (client)". Changes asked move it
+    back with their comment.
+  - A client's **video** approval is only recorded: the video shows "Client approved" on This week, and
+    you still confirm the post there. A client can never schedule or post anything.
+  - A client's brief lands under "Briefs from the client". It runs on your Claude plan only when you
+    press "Run with my Claude"; you can also dismiss it. The client sees its status (Sent, Seen by your
+    agency, Being made, Not taken up).
+  - Videos: with an optional Vercel Blob token in Settings, the app uploads a preview of each video in
+    review so clients can watch it. Preview links are public but unguessable. Without the token clients
+    see the script, caption and slot, not the video.
+  - The sync token and Blob token live in the OS keychain only. Passwords are stored as scrypt hashes;
+    the app sends a hash only while a login is new or reset.
+
+Database migration `0007_pipeline` adds pipeline runs and items, client styles, dashboard logins,
+client briefs, client decisions and dashboard uploads.
+
 ## Data folder
 
 | OS | Location |
@@ -312,6 +358,18 @@ tests/         Vitest unit tests
   lead times, renders folder, another client's account, switched-off channel); keys only in the
   keychain; Meta due-time publishing once only and missed posts; interrupted sends; cancel rules; and
   the posting IPC. 150 tests in all.
+- Phase 7 tests (fake Claude Code, fake dashboard, no real calls): the Claude Code runner and plan
+  limits, runs stopping at review and resuming, style learning, the weekly auto run and slots, batch
+  approval and scheduling with one confirm, and the dashboard sync (logins and hashes, drafts and slots,
+  decisions through the approval gate, video approvals only recorded, briefs run only on press,
+  removed logins, a wrong token). The dashboard has its own tests against a real Postgres. 199 tests
+  in the app.
+- Phase 7 in the real app (headless Linux, real keyring) against the dashboard running locally on
+  Postgres: sync token saved, a client login added, three drafts pushed; on the dashboard the client
+  approved a script, asked changes on another, approved the video and sent a brief; after a sync the
+  cards moved, the video showed "Client approved" on This week, and the brief waited for "Run with my
+  Claude".
+- Not yet run: a real `claude -p` call on your plan, the dashboard on Vercel, or a Vercel Blob upload.
 - Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
 - Not yet run: a real Ad Library search (needs your Meta token; tested with a fake API).
 - Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
@@ -321,5 +379,5 @@ tests/         Vitest unit tests
 
 ## Coming next
 
-7 analytics and reports ·
-8 custom animation mode · 9 installers and auto-update.
+8 analytics and reports · 9 custom animation mode · 10 installers and auto-update.
+A client's own API key for briefs that run without you pressing Run is not built yet.

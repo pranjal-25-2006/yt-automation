@@ -150,6 +150,19 @@ const api: RendererApi = {
     overview: (clientId) => call(CHANNELS.weekOverview, clientId),
     approveScripts: (input) => call(CHANNELS.weekApproveScripts, input),
     approveWeek: (input) => call(CHANNELS.weekApproveWeek, input)
+  },
+  dashboard: {
+    status: () => call(CHANNELS.dashboardStatus),
+    sync: () => call(CHANNELS.dashboardSync),
+    logins: (clientId) => call(CHANNELS.dashboardLogins, clientId),
+    invite: (input) => call(CHANNELS.dashboardInvite, input),
+    resetPassword: (loginId) => call(CHANNELS.dashboardResetPassword, loginId),
+    removeLogin: (loginId) => call(CHANNELS.dashboardRemoveLogin, loginId),
+    briefs: (clientId) => call(CHANNELS.dashboardBriefs, clientId),
+    startBrief: (briefId) => call(CHANNELS.dashboardStartBrief, briefId),
+    dismissBrief: (briefId) => call(CHANNELS.dashboardDismissBrief, briefId),
+    decisions: (clientId) => call(CHANNELS.dashboardDecisions, clientId),
+    videoApprovals: (clientId) => call(CHANNELS.dashboardVideoApprovals, clientId)
   }
 }
 

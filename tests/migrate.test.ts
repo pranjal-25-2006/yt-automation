@@ -4,7 +4,8 @@ import { MIGRATIONS, migrate } from '../src/main/db/migrate'
 
 const TABLES = [
   'settings', 'clients', 'connected_accounts', 'briefs', 'refs', 'competitors', 'research_notes',
-  'content_items', 'scripts', 'videos', 'approvals', 'posts', 'posting_connections', 'analytics_snapshots', 'usage_log', 'tasks', 'jobs', 'library_ads', 'pipeline_runs', 'pipeline_items'
+  'content_items', 'scripts', 'videos', 'approvals', 'posts', 'posting_connections', 'analytics_snapshots', 'usage_log', 'tasks', 'jobs', 'library_ads', 'pipeline_runs', 'pipeline_items', 'client_styles',
+  'dashboard_logins', 'dashboard_removed', 'client_briefs', 'client_decisions', 'dashboard_uploads'
 ]
 
 const LATEST = Math.max(...MIGRATIONS.map((m) => m.version))

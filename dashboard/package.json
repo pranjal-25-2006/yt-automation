@@ -1,0 +1,22 @@
+{
+  "name": "yt-automation-dashboard",
+  "private": true,
+  "version": "0.7.0",
+  "description": "Client dashboard for yt automation: clients log in, send briefs and approve drafts. The desktop app syncs with it.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "vite-node scripts/dev.ts"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

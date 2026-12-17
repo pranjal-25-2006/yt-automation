@@ -61,7 +61,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-foot muted">Phase 6 · local only</div>
+        <div className="sidebar-foot muted">Phase 7 · local first</div>
       </aside>
       <main className="content">
         {route.page === 'pipeline' && (

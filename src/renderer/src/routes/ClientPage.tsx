@@ -10,6 +10,7 @@ import { PostingConnections } from '../components/PostingConnections'
 import { RunPanel } from '../components/RunPanel'
 import { StylePanel } from '../components/StylePanel'
 import { WeekPanel } from '../components/WeekPanel'
+import { ClientDashboardPanel } from '../components/ClientDashboardPanel'
 import { api, unwrap } from '../lib/api'
 import { blank, dueTone, shortDate, splitList } from '../lib/format'
 
@@ -21,6 +22,7 @@ export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string
   const [client, setClient] = useState<Client | null>(null)
   const [tab, setTab] = useState<Tab>('Run')
   const [error, setError] = useState<string | null>(null)
+  const [runKey, setRunKey] = useState(0)
 
   const load = useCallback(() => {
     unwrap(api.clients.get(clientId)).then(setClient, (e: Error) => setError(e.message))
@@ -47,7 +49,12 @@ export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
-      {tab === 'Run' && <RunPanel clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
+      {tab === 'Run' && (
+        <>
+          <RunPanel key={runKey} clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />
+          <ClientDashboardPanel clientId={client.id} onStarted={() => setRunKey((k) => k + 1)} />
+        </>
+      )}
       {tab === 'This week' && <WeekPanel clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
       {tab === 'Style' && <StylePanel clientId={client.id} />}
       {tab === 'Overview' && <Overview client={client} onSaved={load} />}

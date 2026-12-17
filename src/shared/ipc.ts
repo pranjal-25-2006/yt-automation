@@ -1,4 +1,5 @@
 import type { Client, ClientInput, SecretName, Settings, SettingsPatch } from './schemas'
+import type { ClientBrief, ClientDecision, DashboardLogin, DashboardStatus, InviteInput, InviteResult } from './dashboard'
 import type {
   Approval, ApproveInput, Brief, BriefInput, CalendarEvent, CalendarQuery, ClientSummary, Competitor,
   CompetitorInput, ContentInput, ContentItem, MoveInput, Ref, RefPatch, RefUrlInput, RequestChangesInput,
@@ -243,6 +244,23 @@ export interface RendererApi {
     /** Approves each video and schedules it in its slot. Needs confirm: true from the dialog. */
     approveWeek(input: ApproveWeekInput): Promise<Result<WeekResult[]>>
   }
+  dashboard: {
+    status(): Promise<Result<DashboardStatus>>
+    /** Pushes drafts and logins, then pulls the clients' decisions and briefs. */
+    sync(): Promise<Result<DashboardStatus>>
+    logins(clientId: string): Promise<Result<DashboardLogin[]>>
+    /** Adds a login. The temporary password is shown once and only its hash is kept. */
+    invite(input: InviteInput): Promise<Result<InviteResult>>
+    resetPassword(loginId: string): Promise<Result<InviteResult>>
+    removeLogin(loginId: string): Promise<Result<true>>
+    briefs(clientId: string): Promise<Result<ClientBrief[]>>
+    /** Starts a pipeline run from a client's brief. */
+    startBrief(briefId: string): Promise<Result<PipelineRun>>
+    dismissBrief(briefId: string): Promise<Result<ClientBrief>>
+    decisions(clientId: string): Promise<Result<ClientDecision[]>>
+    /** Video version ids the client approved on the dashboard. */
+    videoApprovals(clientId: string): Promise<Result<Record<string, { by: string; at: string }>>>
+  }
 }
 
 export const CHANNELS = {
@@ -357,5 +375,16 @@ export const CHANNELS = {
   stylesSlots: 'styles:slots',
   weekOverview: 'week:overview',
   weekApproveScripts: 'week:approve-scripts',
-  weekApproveWeek: 'week:approve-week'
+  weekApproveWeek: 'week:approve-week',
+  dashboardStatus: 'dashboard:status',
+  dashboardSync: 'dashboard:sync',
+  dashboardLogins: 'dashboard:logins',
+  dashboardInvite: 'dashboard:invite',
+  dashboardResetPassword: 'dashboard:reset-password',
+  dashboardRemoveLogin: 'dashboard:remove-login',
+  dashboardBriefs: 'dashboard:briefs',
+  dashboardStartBrief: 'dashboard:start-brief',
+  dashboardDismissBrief: 'dashboard:dismiss-brief',
+  dashboardDecisions: 'dashboard:decisions',
+  dashboardVideoApprovals: 'dashboard:video-approvals'
 } as const

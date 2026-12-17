@@ -31,6 +31,7 @@ import type { PostingService } from './services/posting'
 import type { PipelineService } from './services/pipeline'
 import type { StyleService } from './services/styles'
 import type { WeekService } from './services/week'
+import type { DashboardService } from './services/dashboard'
 
 export interface IpcDeps {
   clients: ClientsRepo
@@ -72,6 +73,8 @@ export interface IpcDeps {
   styles?: StyleService
   /** Phase 7 weekly batch approval. Missing in tests that don't need it. */
   week?: WeekService
+  /** Phase 7 client dashboard sync. Missing in tests that don't need it. */
+  dashboard?: DashboardService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -105,6 +108,10 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
   const week = () => {
     if (!d.week) throw new Error('Weekly approval is not available in this build.')
     return d.week
+  }
+  const dash = () => {
+    if (!d.dashboard) throw new Error('The client dashboard is not available in this build.')
+    return d.dashboard
   }
   const h: Record<string, Handler> = {
     [CHANNELS.appInfo]: () => ({ ...d.info(), keychainAvailable: (keychainOk ??= d.keychain.available()) }),
@@ -352,6 +359,17 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.weekOverview]: (cid) => week().overview(id.parse(cid)),
     [CHANNELS.weekApproveScripts]: (input) => week().approveScripts(input as never),
     [CHANNELS.weekApproveWeek]: (input) => week().approveWeek(input as never),
+    [CHANNELS.dashboardStatus]: () => dash().status(),
+    [CHANNELS.dashboardSync]: () => dash().sync(),
+    [CHANNELS.dashboardLogins]: (cid) => dash().logins(id.parse(cid)),
+    [CHANNELS.dashboardInvite]: (input) => dash().invite(input as never),
+    [CHANNELS.dashboardResetPassword]: (lid) => dash().resetPassword(id.parse(lid)),
+    [CHANNELS.dashboardRemoveLogin]: (lid) => (dash().removeLogin(id.parse(lid)), true as const),
+    [CHANNELS.dashboardBriefs]: (cid) => dash().briefs(id.parse(cid)),
+    [CHANNELS.dashboardStartBrief]: (bid) => dash().startBrief(id.parse(bid)),
+    [CHANNELS.dashboardDismissBrief]: (bid) => dash().dismissBrief(id.parse(bid)),
+    [CHANNELS.dashboardDecisions]: (cid) => dash().decisions(id.parse(cid)),
+    [CHANNELS.dashboardVideoApprovals]: (cid) => dash().videoApprovals(id.parse(cid)),
 
     [CHANNELS.postingConnections]: (cid) => d.posting.connections(id.parse(cid)),
     [CHANNELS.postingConnect]: (input) => d.posting.connect(input),

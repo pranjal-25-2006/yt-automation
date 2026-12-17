@@ -49,3 +49,61 @@ CREATE TABLE client_styles (
   trained_at TEXT,
   updated_at TEXT NOT NULL
 );
+
+-- The client dashboard (a separate web app). Clients log in there, approve drafts and send
+-- briefs; this app syncs with it. A client's approval of a video is recorded but never schedules
+-- anything: the agency still confirms every post on the This week screen.
+CREATE TABLE dashboard_logins (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  -- scrypt hash of a new temporary password, sent on the next sync and then cleared.
+  pending_hash TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_dashboard_logins_client ON dashboard_logins(client_id);
+
+-- Logins removed here that the next sync removes on the dashboard too.
+CREATE TABLE dashboard_removed (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+);
+
+-- Briefs clients sent from the dashboard. Nothing runs until someone here presses Run.
+CREATE TABLE client_briefs (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  by_name TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  count INTEGER NOT NULL CHECK (count BETWEEN 1 AND 10),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','started','dismissed')),
+  run_id TEXT,
+  -- The status last reported back to the dashboard.
+  reported TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_client_briefs_client ON client_briefs(client_id, created_at);
+
+-- Decisions clients made on the dashboard, kept even when they could not be applied.
+CREATE TABLE client_decisions (
+  draft_id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  content_item_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('script','video')),
+  decision TEXT NOT NULL CHECK (decision IN ('approved','changes')),
+  decided_by TEXT NOT NULL,
+  comment TEXT,
+  decided_at TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  received_at TEXT NOT NULL
+);
+CREATE INDEX idx_client_decisions_client ON client_decisions(client_id, received_at);
+
+-- Video previews already uploaded for the dashboard.
+CREATE TABLE dashboard_uploads (
+  video_id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  uploaded_at TEXT NOT NULL
+);
