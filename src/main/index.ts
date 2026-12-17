@@ -1,0 +1,110 @@
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import { join } from 'node:path'
+import { openDatabase } from './db/connection'
+import { createClientsRepo } from './db/repos/clients'
+import { createSettingsRepo } from './db/repos/settings'
+import { createHandlers } from './ipc'
+import { createJobQueue } from './jobs/queue'
+import { createLogger } from './logger'
+import { resolvePaths } from './paths'
+import { createKeychain, osKeychainBackend } from './secrets/keychain'
+import { testAnthropicKey } from './services/anthropic-check'
+
+const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
+
+// Optional override of the data folder, used by smoke tests.
+if (process.env.YTA_DATA_DIR) app.setPath('userData', process.env.YTA_DATA_DIR)
+
+let win: BrowserWindow | null = null
+
+function createWindow(): BrowserWindow {
+  const w = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 980,
+    minHeight: 640,
+    show: false,
+    title: 'yt automation',
+    backgroundColor: '#0f1115',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false
+    }
+  })
+  w.once('ready-to-show', () => w.show())
+
+  // Never open other sites inside the app. External links go to the browser.
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  w.webContents.on('will-navigate', (e, url) => {
+    const allowed = isDev ? url.startsWith(process.env.ELECTRON_RENDERER_URL!) : url.startsWith('file://')
+    if (!allowed) e.preventDefault()
+  })
+
+  if (isDev) void w.loadURL(process.env.ELECTRON_RENDERER_URL!)
+  else void w.loadFile(join(__dirname, '../renderer/index.html'))
+  return w
+}
+
+app.whenReady().then(async () => {
+  const paths = resolvePaths(app.getPath('userData'))
+  const logger = createLogger(paths.logFile)
+  logger.info('starting', app.getVersion(), process.platform)
+
+  // Block every permission request (camera, mic, notifications...) until a feature needs one.
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
+
+  const db = openDatabase(paths.db)
+  const keychain = createKeychain(osKeychainBackend())
+  const jobs = createJobQueue(db)
+  jobs.start()
+
+  const handlers = createHandlers({
+    clients: createClientsRepo(db),
+    settings: createSettingsRepo(db),
+    keychain,
+    logger,
+    info: () => ({ version: app.getVersion(), platform: process.platform, dataDir: paths.root }),
+    testKey: (k) => testAnthropicKey(k)
+  })
+  for (const [channel, fn] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (event, ...args) => {
+      // Only answer our own window.
+      if (!win || event.sender.id !== win.webContents.id) return { ok: false, error: 'Unknown sender' }
+      return fn(...args)
+    })
+  }
+
+  win = createWindow()
+
+  // Smoke test hook: load, screenshot, quit. Used only when YTA_SMOKE is set.
+  if (process.env.YTA_SMOKE) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(async () => {
+        const img = await win!.webContents.capturePage()
+        const { writeFileSync } = await import('node:fs')
+        writeFileSync(process.env.YTA_SMOKE!, img.toPNG())
+        logger.info('smoke screenshot written')
+        app.quit()
+      }, Number(process.env.YTA_SMOKE_DELAY ?? 1500))
+    })
+  }
+
+  app.on('before-quit', () => {
+    jobs.stop()
+    db.close()
+  })
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) win = createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})

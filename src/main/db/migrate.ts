@@ -1,0 +1,35 @@
+import type Database from 'better-sqlite3'
+import m0001 from './migrations/0001_init.sql?raw'
+
+export interface Migration {
+  version: number
+  name: string
+  sql: string
+}
+
+/** Ordered list. Add new files here; never edit a migration that has shipped. */
+export const MIGRATIONS: Migration[] = [{ version: 1, name: '0001_init', sql: m0001 }]
+
+/**
+ * Applies pending migrations in one transaction each, tracked with PRAGMA user_version.
+ * Returns the versions that were applied.
+ */
+export function migrate(db: Database.Database, migrations: Migration[] = MIGRATIONS): number[] {
+  const current = db.pragma('user_version', { simple: true }) as number
+  const latest = Math.max(0, ...migrations.map((m) => m.version))
+  if (current > latest) {
+    throw new Error(
+      `Database is version ${current} but this app only knows up to ${latest}. Update the app before opening this data.`
+    )
+  }
+  const applied: number[] = []
+  for (const m of [...migrations].sort((a, b) => a.version - b.version)) {
+    if (m.version <= current) continue
+    db.transaction(() => {
+      db.exec(m.sql)
+      db.pragma(`user_version = ${m.version}`)
+    })()
+    applied.push(m.version)
+  }
+  return applied
+}
