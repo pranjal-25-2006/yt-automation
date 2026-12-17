@@ -37,15 +37,29 @@ export interface Client extends ClientInputParsed {
 }
 
 /** App settings. Secrets are never part of this object. */
+const settingsFields = {
+  inrPerUsd: z.number().positive().max(1000),
+  defaultAspect: aspectSchema,
+  defaultLanguage: languageSchema,
+  onboardingStep: z.number().int().min(0).max(5),
+  onboardingDone: z.boolean(),
+  /** Name recorded on approvals. */
+  approverName: z.string().trim().max(80)
+}
 export const settingsSchema = z.object({
-  inrPerUsd: z.number().positive().max(1000).default(85),
-  defaultAspect: aspectSchema.default('9:16'),
-  defaultLanguage: languageSchema.default('en'),
-  onboardingStep: z.number().int().min(0).max(5).default(0),
-  onboardingDone: z.boolean().default(false)
+  inrPerUsd: settingsFields.inrPerUsd.default(85),
+  defaultAspect: settingsFields.defaultAspect.default('9:16'),
+  defaultLanguage: settingsFields.defaultLanguage.default('en'),
+  onboardingStep: settingsFields.onboardingStep.default(0),
+  onboardingDone: settingsFields.onboardingDone.default(false),
+  approverName: settingsFields.approverName.default('')
 })
 export type Settings = z.infer<typeof settingsSchema>
-export const settingsPatchSchema = settingsSchema.partial().strict()
+/**
+ * Built from the fields without defaults on purpose: in Zod 4, partial() of a defaulted field
+ * still fills the default, which would reset every setting the patch leaves out.
+ */
+export const settingsPatchSchema = z.object(settingsFields).partial().strict()
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>
 
 /** Names of secrets the app may keep in the OS keychain. Nothing else can be stored. */

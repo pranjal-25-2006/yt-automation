@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 1 (this version): foundation.**
+Built in phases. **Phase 2 (this version): CRM, on top of the Phase 1 foundation.**
 
 ## Run it
 
@@ -50,6 +50,34 @@ compile, install "Desktop development with C++" from Visual Studio Build Tools a
 - **Job queue.** Persistent queue in SQLite for renders and API calls, one job at a time by default so
   CPU renders don't fight on an 8 GB laptop. Jobs left running by a crash are re-queued.
 
+## Phase 2: what works (CRM)
+
+- **Pipeline board.** Kanban across Idea, Scripting, Script review, Editing, Video review and Approved,
+  filterable by client. Drag cards between the working stages and reorder them within a column. The
+  side panel edits details, moves a card with "Move to…" (no mouse needed), lists its tasks and shows
+  its review history.
+- **Approval gate.** A card reaches Approved only through the Approve button on a card in Video review.
+  It asks who is approving and records the name, time and comment. Dragging a card straight into
+  Approved is refused. Request changes needs a note and sends the card back one stage. Moving an
+  approved card back voids its approval, so it has to be approved again. The database enforces all of
+  this with triggers, so no setting or bug in the screens can skip it. Scheduled, Published and Reported
+  are set only by the posting step in Phase 6.
+- **Client page.** Tabs for Overview (stage counts, open tasks, brand), Briefs (goal, platform, format,
+  deadline, key message, CTA), References (links and files), Competitors (names, handles, Ad Library
+  page, notes), Content and Tasks.
+- **References.** Links must be http or https. Files picked with the system file picker are copied into
+  `media/<client>/refs/`, and the screens only ever see the file name. Opening a reference sends a link to
+  the browser or a stored file to its default app; anything outside the media folder is refused.
+  Nothing is downloaded or scraped.
+- **Tasks.** One list across clients with filters, owner, due dates and overdue count. A task can link to
+  a client, a card or a brief and shows up on that page too. Deleting a card or brief keeps its tasks.
+- **Calendar.** Month view, weeks starting Monday, of brief deadlines, content due dates, tasks and
+  scheduled posts (posts appear from Phase 6), filterable by client.
+- **Fixed from Phase 1:** saving any one setting used to reset the others to their defaults, which could
+  send you back to setup. Settings now change only the fields you save.
+
+Database migration `0002_crm` upgrades a Phase 1 database in place and keeps its data.
+
 ## Data folder
 
 | OS | Location |
@@ -66,21 +94,30 @@ Inside: `yt-automation.sqlite`, `media/`, `renders/`, `exports/`, `logs/`.
 src/shared/    pipeline statuses, Zod schemas, IPC types (used by both sides)
 src/main/      Electron main process: db, migrations, repos, keychain, logger, job queue, IPC
 src/preload/   the window.api bridge
-src/renderer/  React screens: onboarding, clients, settings
+src/renderer/  React screens: onboarding, pipeline board, clients and client page, calendar, tasks, settings
 tests/         Vitest unit tests
 ```
 
 ## Tested so far
 
-- 43 unit tests: migrations (fresh, idempotent, rollback, newer-DB refusal), approval-gate triggers,
-  clients and settings repos, keychain wrapper, log redaction, key test against mocked Anthropic
-  responses, IPC validation, and a check that a saved key never appears in the database files or the log.
+- 73 unit tests: migrations (fresh, idempotent, rollback, newer-DB refusal, Phase 1 to 2 upgrade),
+  approval-gate triggers, clients and settings repos, keychain wrapper, log redaction, key test against
+  mocked Anthropic responses, IPC validation, and a check that a saved key never appears in the database
+  files or the log.
+- Phase 2 tests: board moves and ordering, approve only from Video review, request changes, voided
+  approval after moving back, post gate, delete rules, briefs, references (link rules, file copy, refusing
+  paths outside the media folder), competitors, tasks and their client links, calendar ranges and
+  archived clients, client summary.
 - Real app launched on Linux (headless) with a real Secret Service keyring: onboarding, a wrong key
   rejected by Anthropic, first client with Hindi text, clients list and settings all work.
+- Phase 2 in the real app (headless Linux, driven by a script): a Phase 1 database upgraded in place;
+  brief, link, file, competitor and task added; three ideas created; a real mouse drag from Idea to
+  Scripting; a card approved through the dialog; a drag from Idea to Approved refused; changes requested
+  on the approved card; calendar, tasks and client overview checked.
 - Not yet verified: Windows Credential Manager, macOS Keychain, and the Windows/macOS installers.
 
 ## Coming next
 
-2 CRM screens (kanban, client page, tasks, calendar) · 3 Claude core and scripts · 4 video templates ·
+3 Claude core and scripts · 4 video templates ·
 5 research · 6 posting (manual export, Buffer, Zernio, Meta) · 7 analytics and reports ·
 8 custom animation mode · 9 installers and auto-update.

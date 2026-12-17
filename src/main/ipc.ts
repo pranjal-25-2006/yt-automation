@@ -1,8 +1,19 @@
 import { z, ZodError } from 'zod'
 import { CHANNELS, type AppInfo, type KeyTestResult, type Result } from '@shared/ipc'
 import { anthropicKeySchema, clientInputSchema, secretNameSchema, settingsPatchSchema } from '@shared/schemas'
+import {
+  approveSchema, briefInputSchema, calendarQuerySchema, competitorInputSchema, contentInputSchema, moveSchema,
+  refPatchSchema, refUrlInputSchema, requestChangesSchema, TASK_STATUSES, taskFilterSchema, taskInputSchema
+} from '@shared/crm'
 import type { ClientsRepo } from './db/repos/clients'
 import type { SettingsRepo } from './db/repos/settings'
+import type { BriefsRepo } from './db/repos/briefs'
+import type { CalendarRepo } from './db/repos/calendar'
+import type { CompetitorsRepo } from './db/repos/competitors'
+import type { ContentRepo } from './db/repos/content'
+import type { RefsRepo } from './db/repos/refs'
+import type { TasksRepo } from './db/repos/tasks'
+import { isInside, removeStoredFile, storeRefFile } from './services/ref-files'
 import { KeychainUnavailableError, type Keychain } from './secrets/keychain'
 import { registerSecret, type Logger } from './logger'
 
@@ -13,6 +24,18 @@ export interface IpcDeps {
   logger: Logger
   info: () => Omit<AppInfo, 'keychainAvailable'>
   testKey: (key: string) => Promise<KeyTestResult>
+  briefs: BriefsRepo
+  refs: RefsRepo
+  competitors: CompetitorsRepo
+  content: ContentRepo
+  tasks: TasksRepo
+  calendar: CalendarRepo
+  /** App media folder. Reference files are copied in here. */
+  mediaDir: string
+  /** Shows the OS file picker. Returns chosen paths, empty when cancelled. */
+  pickFiles: () => Promise<string[]>
+  openPath: (path: string) => Promise<void>
+  openUrl: (url: string) => Promise<void>
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -75,7 +98,75 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.clientsArchive]: (cid) => {
       d.clients.archive(id.parse(cid))
       return true as const
-    }
+    },
+    [CHANNELS.clientsGet]: (cid) => {
+      const c = d.clients.get(id.parse(cid))
+      if (!c) throw new Error('Client not found')
+      return c
+    },
+    [CHANNELS.clientsSummary]: (cid) => d.calendar.summary(id.parse(cid)),
+
+    [CHANNELS.briefsList]: (cid) => d.briefs.list(id.parse(cid)),
+    [CHANNELS.briefsCreate]: (input) => d.briefs.create(briefInputSchema.parse(input)),
+    [CHANNELS.briefsUpdate]: (bid, input) => d.briefs.update(id.parse(bid), briefInputSchema.parse(input)),
+    [CHANNELS.briefsRemove]: (bid) => (d.briefs.remove(id.parse(bid)), true as const),
+
+    [CHANNELS.refsList]: (cid) => d.refs.list(id.parse(cid)),
+    [CHANNELS.refsAddUrl]: (input) => d.refs.addUrl(refUrlInputSchema.parse(input)),
+    [CHANNELS.refsAddFiles]: async (cid) => {
+      const clientId = id.parse(cid)
+      if (!d.clients.get(clientId)) throw new Error('Client not found')
+      const picked = await d.pickFiles()
+      const added = []
+      for (const src of picked.slice(0, 50)) {
+        const stored = storeRefFile(d.mediaDir, clientId, src)
+        added.push(d.refs.addFile(clientId, stored))
+      }
+      if (added.length) d.logger.info('reference files added', added.length)
+      return added
+    },
+    [CHANNELS.refsUpdate]: (rid, patch) => d.refs.update(id.parse(rid), refPatchSchema.parse(patch)),
+    [CHANNELS.refsRemove]: (rid) => {
+      const stored = d.refs.remove(id.parse(rid))
+      if (stored) removeStoredFile(d.mediaDir, stored)
+      return true as const
+    },
+    [CHANNELS.refsOpen]: async (rid) => {
+      const loc = d.refs.location(id.parse(rid))
+      if (!loc) throw new Error('Reference not found')
+      if (loc.kind === 'url' && loc.url && /^https?:\/\//i.test(loc.url)) await d.openUrl(loc.url)
+      else if (loc.kind === 'file' && loc.filePath && isInside(d.mediaDir, loc.filePath)) await d.openPath(loc.filePath)
+      else throw new Error('This reference cannot be opened')
+      return true as const
+    },
+
+    [CHANNELS.competitorsList]: (cid) => d.competitors.list(id.parse(cid)),
+    [CHANNELS.competitorsCreate]: (input) => d.competitors.create(competitorInputSchema.parse(input)),
+    [CHANNELS.competitorsUpdate]: (xid, input) => d.competitors.update(id.parse(xid), competitorInputSchema.parse(input)),
+    [CHANNELS.competitorsRemove]: (xid) => (d.competitors.remove(id.parse(xid)), true as const),
+
+    [CHANNELS.contentList]: (filter) =>
+      d.content.list(z.object({ clientId: id.optional() }).strict().default({}).parse(filter ?? undefined)),
+    [CHANNELS.contentCreate]: (input) => d.content.create(contentInputSchema.parse(input)),
+    [CHANNELS.contentUpdate]: (cid, input) => d.content.update(id.parse(cid), contentInputSchema.parse(input)),
+    [CHANNELS.contentMove]: (input) => d.content.move(moveSchema.parse(input)),
+    [CHANNELS.contentApprove]: (input) => {
+      const a = approveSchema.parse(input)
+      const item = d.content.approve(a)
+      d.logger.info('content approved', item.id)
+      return item
+    },
+    [CHANNELS.contentRequestChanges]: (input) => d.content.requestChanges(requestChangesSchema.parse(input)),
+    [CHANNELS.contentApprovals]: (cid) => d.content.approvals(id.parse(cid)),
+    [CHANNELS.contentRemove]: (cid) => (d.content.remove(id.parse(cid)), true as const),
+
+    [CHANNELS.tasksList]: (filter) => d.tasks.list(taskFilterSchema.parse(filter ?? undefined)),
+    [CHANNELS.tasksCreate]: (input) => d.tasks.create(taskInputSchema.parse(input)),
+    [CHANNELS.tasksUpdate]: (tid, input) => d.tasks.update(id.parse(tid), taskInputSchema.parse(input)),
+    [CHANNELS.tasksSetStatus]: (tid, status) => d.tasks.setStatus(id.parse(tid), z.enum(TASK_STATUSES).parse(status)),
+    [CHANNELS.tasksRemove]: (tid) => (d.tasks.remove(id.parse(tid)), true as const),
+
+    [CHANNELS.calendarRange]: (q) => d.calendar.range(calendarQuerySchema.parse(q))
   }
 
   const wrapped: Record<string, Handler> = {}

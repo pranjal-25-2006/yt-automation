@@ -5,7 +5,7 @@ import { api, unwrap } from '../lib/api'
 
 const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
-export function Clients() {
+export function Clients({ onOpen }: { onOpen: (id: string) => void }) {
   const [clients, setClients] = useState<Client[] | null>(null)
   const [editing, setEditing] = useState<Client | 'new' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +56,7 @@ export function Clients() {
                   <i key={col} style={{ background: col }} />
                 ))}
               </span>
-              <h3>{c.name}</h3>
+              <h3 className="link" onClick={() => onOpen(c.id)}>{c.name}</h3>
             </div>
             <p className="muted">
               {[c.industry, c.city, LANG[c.language]].filter(Boolean).join(' · ')}
@@ -65,6 +65,9 @@ export function Clients() {
             <div className="row">
               {c.monthlyBudgetInr !== undefined && <span className="tag">₹{c.monthlyBudgetInr.toLocaleString('en-IN')}/mo AI budget</span>}
               <span className="grow" />
+              <button className="btn small" onClick={() => onOpen(c.id)}>
+                Open
+              </button>
               <button className="btn ghost small" onClick={() => setEditing(c)}>
                 Edit
               </button>

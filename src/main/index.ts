@@ -1,8 +1,14 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
-import { join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { delimiter, join } from 'node:path'
 import { openDatabase } from './db/connection'
 import { createClientsRepo } from './db/repos/clients'
 import { createSettingsRepo } from './db/repos/settings'
+import { createBriefsRepo } from './db/repos/briefs'
+import { createCalendarRepo } from './db/repos/calendar'
+import { createCompetitorsRepo } from './db/repos/competitors'
+import { createContentRepo } from './db/repos/content'
+import { createRefsRepo } from './db/repos/refs'
+import { createTasksRepo } from './db/repos/tasks'
 import { createHandlers } from './ipc'
 import { createJobQueue } from './jobs/queue'
 import { createLogger } from './logger'
@@ -71,7 +77,32 @@ app.whenReady().then(async () => {
     keychain,
     logger,
     info: () => ({ version: app.getVersion(), platform: process.platform, dataDir: paths.root }),
-    testKey: (k) => testAnthropicKey(k)
+    testKey: (k) => testAnthropicKey(k),
+    briefs: createBriefsRepo(db),
+    refs: createRefsRepo(db),
+    competitors: createCompetitorsRepo(db),
+    content: createContentRepo(db),
+    tasks: createTasksRepo(db),
+    calendar: createCalendarRepo(db),
+    mediaDir: paths.media,
+    pickFiles: async () => {
+      // Test hook: YTA_PICK_FILES (paths joined by the OS path delimiter) replaces the dialog.
+      if (process.env.YTA_PICK_FILES) return process.env.YTA_PICK_FILES.split(delimiter)
+      const r = await dialog.showOpenDialog(win!, {
+        title: 'Add reference files',
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+          { name: 'Images, video, audio, documents', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'mov', 'webm', 'mp3', 'wav', 'm4a', 'pdf', 'txt', 'docx'] },
+          { name: 'All files', extensions: ['*'] }
+        ]
+      })
+      return r.canceled ? [] : r.filePaths
+    },
+    openPath: async (p) => {
+      const err = await shell.openPath(p)
+      if (err) throw new Error(err)
+    },
+    openUrl: (u) => shell.openExternal(u)
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {

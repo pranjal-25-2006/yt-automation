@@ -2,15 +2,33 @@ import { useEffect, useState } from 'react'
 import type { Settings } from '@shared/schemas'
 import { api, unwrap } from './lib/api'
 import { Onboarding } from './routes/onboarding/Onboarding'
+import { Calendar } from './routes/Calendar'
+import { ClientPage } from './routes/ClientPage'
 import { Clients } from './routes/Clients'
+import { Pipeline } from './routes/Pipeline'
 import { SettingsPage } from './routes/Settings'
+import { Tasks } from './routes/Tasks'
 
-type Page = 'clients' | 'settings'
+type Route =
+  | { page: 'pipeline'; clientId?: string }
+  | { page: 'clients' }
+  | { page: 'client'; clientId: string }
+  | { page: 'calendar' }
+  | { page: 'tasks' }
+  | { page: 'settings' }
+
+const NAV: { page: Route['page']; label: string }[] = [
+  { page: 'pipeline', label: 'Pipeline' },
+  { page: 'clients', label: 'Clients' },
+  { page: 'calendar', label: 'Calendar' },
+  { page: 'tasks', label: 'Tasks' },
+  { page: 'settings', label: 'Settings' }
+]
 
 export function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [page, setPage] = useState<Page>('clients')
+  const [route, setRoute] = useState<Route>({ page: 'pipeline' })
 
   useEffect(() => {
     unwrap(api.settings.get()).then(setSettings, (e: Error) => setError(e.message))
@@ -23,6 +41,10 @@ export function App() {
     return <Onboarding settings={settings} onDone={(s) => setSettings(s)} />
   }
 
+  const active = route.page === 'client' ? 'clients' : route.page
+  const openClient = (clientId: string) => setRoute({ page: 'client', clientId })
+  const openBoard = (clientId?: string) => setRoute({ page: 'pipeline', clientId })
+
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -30,18 +52,25 @@ export function App() {
           <span className="logo">▶</span> yt automation
         </div>
         <nav>
-          <button className={page === 'clients' ? 'nav active' : 'nav'} onClick={() => setPage('clients')}>
-            Clients
-          </button>
-          <button className={page === 'settings' ? 'nav active' : 'nav'} onClick={() => setPage('settings')}>
-            Settings
-          </button>
+          {NAV.map((n) => (
+            <button key={n.page} className={active === n.page ? 'nav active' : 'nav'} onClick={() => setRoute({ page: n.page } as Route)}>
+              {n.label}
+            </button>
+          ))}
         </nav>
-        <div className="sidebar-foot muted">Phase 1 · local only</div>
+        <div className="sidebar-foot muted">Phase 2 · local only</div>
       </aside>
       <main className="content">
-        {page === 'clients' && <Clients />}
-        {page === 'settings' && <SettingsPage settings={settings} onChange={setSettings} />}
+        {route.page === 'pipeline' && (
+          <Pipeline settings={settings} onSettings={setSettings} clientId={route.clientId} onClientFilter={openBoard} />
+        )}
+        {route.page === 'clients' && <Clients onOpen={openClient} />}
+        {route.page === 'client' && (
+          <ClientPage key={route.clientId} clientId={route.clientId} onBack={() => setRoute({ page: 'clients' })} onOpenBoard={openBoard} />
+        )}
+        {route.page === 'calendar' && <Calendar onOpenClient={openClient} />}
+        {route.page === 'tasks' && <Tasks />}
+        {route.page === 'settings' && <SettingsPage settings={settings} onChange={setSettings} />}
       </main>
     </div>
   )

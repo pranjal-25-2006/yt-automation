@@ -6,6 +6,7 @@ import { CHANNELS } from '../src/shared/ipc'
 import { openDatabase } from '../src/main/db/connection'
 import { createClientsRepo } from '../src/main/db/repos/clients'
 import { createSettingsRepo } from '../src/main/db/repos/settings'
+import { crmDeps } from './helpers'
 import { createHandlers } from '../src/main/ipc'
 import { createLogger } from '../src/main/logger'
 import { createKeychain, memoryBackend } from '../src/main/secrets/keychain'
@@ -27,7 +28,8 @@ function setup() {
     testKey: async (k) => {
       tested.push(k)
       return { valid: true, message: 'Key works.' }
-    }
+    },
+    ...crmDeps(db, join(dir, 'media')).deps
   })
   return { dir, db, backend, h, logFile, tested }
 }
