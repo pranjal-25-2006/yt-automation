@@ -7,6 +7,7 @@ import researchSummary from '../../../prompts/research-summary.md?raw'
 import ideaGenerator from '../../../prompts/idea-generator.md?raw'
 import styleProfile from '../../../prompts/style-profile.md?raw'
 import monthlyReport from '../../../prompts/monthly-report.md?raw'
+import customAnimation from '../../../prompts/custom-animation.md?raw'
 
 export interface Prompt {
   name: string
@@ -38,6 +39,7 @@ export const PROMPTS = {
   'research-summary': parsePrompt(researchSummary),
   'idea-generator': parsePrompt(ideaGenerator),
   'style-profile': parsePrompt(styleProfile),
-  'monthly-report': parsePrompt(monthlyReport)
+  'monthly-report': parsePrompt(monthlyReport),
+  'custom-animation': parsePrompt(customAnimation)
 } as const
 export type PromptName = Exclude<keyof typeof PROMPTS, 'brand-voice'>

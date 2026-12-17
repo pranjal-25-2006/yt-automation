@@ -24,6 +24,9 @@ import { testAnthropicKey } from './services/anthropic-check'
 import { createMediaRepo } from './db/repos/media'
 import { createVideosRepo } from './db/repos/videos'
 import { createVideoService } from './services/videos'
+import { createAnimationsRepo } from './db/repos/animations'
+import { createAnimationService } from './services/animations'
+import { createTypeCheck } from './animation/typecheck'
 import { startMediaServer, type MediaServer } from './video/media-server'
 import { loadWhisperDeps } from './video/whisper'
 import { createResearchRepo } from './db/repos/research'
@@ -147,6 +150,30 @@ app.whenReady().then(async () => {
   const getMediaServer = () => (mediaServer ??= startMediaServer([paths.media, paths.renders]))
   // Packaged: the templates bundle ships in resources. Dev: built by `npm run bundle:templates`.
   const bundleDir = app.isPackaged ? join(process.resourcesPath, 'remotion-bundle') : join(app.getAppPath(), 'resources', 'remotion-bundle')
+  const browserExecutable = process.env.YTA_BROWSER_EXECUTABLE || undefined
+
+  // ---- custom animations (Phase 9) ----
+  // Claude's code renders in its own page (animation-bundle) inside a worker with no network.
+  const animationBundleDir = app.isPackaged ? join(process.resourcesPath, 'animation-bundle') : join(app.getAppPath(), 'resources', 'animation-bundle')
+  const animationService = createAnimationService({
+    animations: createAnimationsRepo(db),
+    videos,
+    content,
+    clients,
+    scripts,
+    claude,
+    jobs,
+    logger,
+    engine: {
+      bundleDir,
+      toolsDir: paths.tools,
+      browserExecutable,
+      animationBundleDir,
+      workerScript: join(__dirname, 'animation-worker.js')
+    },
+    typeCheck: createTypeCheck(join(paths.tools, 'animation-check'))
+  })
+
   const videoService = createVideoService({
     videos,
     media,
@@ -163,10 +190,11 @@ app.whenReady().then(async () => {
       bundleDir,
       toolsDir: paths.tools,
       // Test hook: use a Chrome that is already on disk instead of downloading one.
-      browserExecutable: process.env.YTA_BROWSER_EXECUTABLE || undefined
+      browserExecutable
     },
     whisperDeps: loadWhisperDeps,
-    onRendered: (videoId) => afterRender(videoId)
+    onRendered: (videoId) => afterRender(videoId),
+    custom: animationService.videoHooks
   })
   videoService.recoverStuck()
 
@@ -353,7 +381,8 @@ app.whenReady().then(async () => {
     styles,
     week,
     dashboard,
-    analytics
+    analytics,
+    animations: animationService
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {

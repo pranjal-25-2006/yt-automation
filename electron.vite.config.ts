@@ -6,7 +6,7 @@ export default defineConfig({
   main: {
     resolve: { alias: { '@shared': resolve('src/shared') } },
     build: {
-      rollupOptions: { input: { index: resolve('src/main/index.ts') } }
+      rollupOptions: { input: { index: resolve('src/main/index.ts'), 'animation-worker': resolve('src/main/animation/worker.ts') } }
     }
   },
   preload: {

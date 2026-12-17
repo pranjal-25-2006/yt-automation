@@ -58,6 +58,20 @@ export interface VideoServiceDeps {
   ffmpegBin?: string
   /** Told when a render ends, done or failed. The pipeline uses it to send videos for review. */
   onRendered?: (videoId: string) => void
+  /**
+   * Renders a Claude-written animation (mode 'custom'). Comes from the animations service, which
+   * checks the code, renders it in the locked-down worker, and asks Claude for fixes when it fails.
+   */
+  custom?: {
+    check(video: VideoVersion): void
+    render(video: VideoVersion, output: string, opts: { signal: AbortSignal; onProgress: (p: RenderProgress) => void }): Promise<{ durationS: number | null; sizeBytes: number; width: number | null; height: number | null }>
+  }
+}
+
+/** The template of a template version. Custom versions have none, so template-only steps stop here. */
+function templateOf(video: VideoVersion): TemplateId {
+  if (video.mode !== 'template' || !video.template) throw new Error('This version is a custom animation. Edit it in the animation panel.')
+  return video.template
 }
 
 const safeName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_').slice(0, 120) || 'file'
@@ -161,13 +175,14 @@ export function createVideoService(d: VideoServiceDeps) {
   }
 
   async function resolveInput(video: VideoVersion): Promise<RenderInput> {
-    const props = checkProps(video.template, video.props)
+    const template = templateOf(video)
+    const props = checkProps(template, video.props)
     const clientId = d.videos.clientOf(video.id)!
-    checkAssets(clientId, video.template, props as unknown as Record<string, unknown>)
+    checkAssets(clientId, template, props as unknown as Record<string, unknown>)
     const server = await d.mediaServer()
     const assets: Record<string, ResolvedAsset> = {}
     const captions: RenderInput['captions'] = {}
-    for (const idv of assetIdsOf(video.template, props as unknown as Record<string, unknown>)) {
+    for (const idv of assetIdsOf(template, props as unknown as Record<string, unknown>)) {
       const a = d.media.get(idv)!
       const path = d.media.filePath(idv)
       if (!path || !existsSync(path)) throw new Error(`The file "${a.name}" is missing from the media folder. Add it again.`)
@@ -175,14 +190,14 @@ export function createVideoService(d: VideoServiceDeps) {
       const track = d.media.captions(idv)
       if (track?.words.length) captions[idv] = track.words
     }
-    return { template: video.template, props, assets, captions }
+    return { template, props, assets, captions }
   }
 
   function outputPath(video: VideoVersion): string {
     const { item } = cardContext(video.contentItemId)
     const dir = join(d.rendersDir, item.clientId, item.id)
     const aspect = video.aspect.replace(':', 'x')
-    return join(dir, `v${video.version}-${video.template}-${aspect}-${Date.now()}.mp4`)
+    return join(dir, `v${video.version}-${video.template ?? 'custom'}-${aspect}-${Date.now()}.mp4`)
   }
 
   async function runRender(videoId: string): Promise<{ file: string }> {
@@ -193,21 +208,24 @@ export function createVideoService(d: VideoServiceDeps) {
     busy = `Rendering video v${video.version}`
     const weights: Record<RenderProgress['stage'], [number, number]> = { browser: [0, 0.05], frames: [0.05, 0.85], encode: [0.85, 1] }
     let last = 0
+    const onProgress = (p: RenderProgress) => {
+      const [a, b] = weights[p.stage]
+      const v = a + (b - a) * p.fraction
+      if (v - last >= 0.01 || v >= 1) {
+        last = v
+        d.videos.setProgress(videoId, v)
+      }
+    }
     try {
-      const input = await resolveInput(video)
       const file = outputPath(video)
-      const result = await render(input, video.aspect, file, {
-        ...d.engine,
-        signal: ctl.signal,
-        onProgress: (p) => {
-          const [a, b] = weights[p.stage]
-          const v = a + (b - a) * p.fraction
-          if (v - last >= 0.01 || v >= 1) {
-            last = v
-            d.videos.setProgress(videoId, v)
-          }
-        }
-      })
+      let result: { durationS: number | null; sizeBytes: number; width: number | null; height: number | null }
+      if (video.mode === 'custom') {
+        if (!d.custom) throw new Error('Custom animations are not set up in this build.')
+        result = await d.custom.render(video, file, { signal: ctl.signal, onProgress })
+      } else {
+        const input = await resolveInput(video)
+        result = await render(input, video.aspect, file, { ...d.engine, signal: ctl.signal, onProgress })
+      }
       const old = video.filePath
       d.videos.setReady(videoId, file, result.durationS, result.sizeBytes)
       if (old && old !== file && isInside(d.rendersDir, old)) rmSync(old, { force: true })
@@ -330,6 +348,7 @@ export function createVideoService(d: VideoServiceDeps) {
       return d.videos.create(contentItemId, template, aspect, withColors)
     },
     update(videoId: string, aspect: Aspect | undefined, props: Record<string, unknown>): VideoVersion {
+      templateOf(d.videos.mustGet(videoId))
       return d.videos.update(videoId, { aspect, props })
     },
 
@@ -337,9 +356,10 @@ export function createVideoService(d: VideoServiceDeps) {
     async fill(videoId: string, instruction?: string, override?: boolean): Promise<AiResult<VideoVersion>> {
       const video = d.videos.mustGet(videoId)
       if (video.status === 'approved') throw new Error('An approved video cannot be changed. Make a new version.')
+      const template = templateOf(video)
       const { item, client } = cardContext(video.contentItemId)
       const files = d.media.list(client.id)
-      for (const [key, slot] of Object.entries(ASSET_SLOTS[video.template])) {
+      for (const [key, slot] of Object.entries(ASSET_SLOTS[template])) {
         if (slot.required && !files.some((f) => slot.kinds.includes(f.kind))) {
           throw new Error(`Add a ${slot.kinds.join(' or ')} file to the media library first (${slot.label}). ${key === 'images' ? 'One product photo is enough.' : ''}`.trim())
         }
@@ -354,7 +374,7 @@ export function createVideoService(d: VideoServiceDeps) {
         contentItemId: item.id,
         brandContext: brandProfile(client),
         userContent: material({
-          template: video.template,
+          template,
           script: script && { hook: script.body.hook, beats: script.body.beats, cta: script.body.cta, durationS: script.body.durationS },
           language: script?.language ?? client.language,
           content: { title: item.title, hookIdea: item.hook, angle: item.angle },
@@ -364,16 +384,16 @@ export function createVideoService(d: VideoServiceDeps) {
         }),
         // Validated twice: the shape here (so a bad answer is retried once), then the template rules below.
         schema: looseAnswer.superRefine((ans, ctx) => {
-          const problem = propsProblem(video.template, fromClaude(ans, {}))
+          const problem = propsProblem(template, fromClaude(ans, {}))
           if (problem) ctx.addIssue({ code: 'custom', message: problem })
         }),
-        jsonSchema: propsJsonSchema(video.template, files),
+        jsonSchema: propsJsonSchema(template, files),
         override
       })
       const colors = { ...brandColors(client.brandColors), ...((video.props.colors as Record<string, string>) ?? {}) }
       const props = fromClaude(r.data, colors)
-      checkProps(video.template, props)
-      checkAssets(client.id, video.template, props)
+      checkProps(template, props)
+      checkAssets(client.id, template, props)
       const saved = d.videos.update(videoId, { props })
       return { data: saved, meta: r.meta }
     },
@@ -381,10 +401,15 @@ export function createVideoService(d: VideoServiceDeps) {
     /** Queues a render. Settings are checked now so mistakes show at once, not after a wait. */
     render(videoId: string): VideoVersion {
       const video = d.videos.mustGet(videoId)
-      const problem = propsProblem(video.template, video.props)
-      if (problem) throw new Error(problem)
-      const clientId = d.videos.clientOf(videoId)!
-      checkAssets(clientId, video.template, video.props)
+      if (video.mode === 'custom') {
+        if (!d.custom) throw new Error('Custom animations are not set up in this build.')
+        d.custom.check(video)
+      } else {
+        const template = templateOf(video)
+        const problem = propsProblem(template, video.props)
+        if (problem) throw new Error(problem)
+        checkAssets(d.videos.clientOf(videoId)!, template, video.props)
+      }
       const jobId = d.jobs.enqueue('render', { videoId })
       return d.videos.setRendering(videoId, jobId)
     },

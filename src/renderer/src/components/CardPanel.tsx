@@ -147,7 +147,7 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
         <h3>Video</h3>
         {latestVideo ? (
           <p className="tiny">
-            v{latestVideo.version} · {TEMPLATE_INFO[latestVideo.template].label} · {latestVideo.aspect}
+            v{latestVideo.version} · {latestVideo.template ? TEMPLATE_INFO[latestVideo.template].label : 'Custom animation'} · {latestVideo.aspect}
             <br />
             <span className="muted">
               {inReview ? `v${inReview.version} is in review` : approvedVideo ? `v${approvedVideo.version} approved` : { draft: 'Draft', rendering: 'Rendering', ready: 'Rendered', failed: 'Render failed', approved: 'Approved', rejected: 'Changes requested' }[latestVideo.status]}

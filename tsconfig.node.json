@@ -11,5 +11,6 @@
     "types": ["node"],
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
-  "include": ["electron.vite.config.ts", "vitest.config.ts", "vitest.evals.config.ts", "evals/**/*", "src/main/**/*", "src/preload/**/*", "src/shared/**/*", "tests/**/*"]
+  "include": ["electron.vite.config.ts", "vitest.config.ts", "vitest.evals.config.ts", "evals/**/*", "src/main/**/*", "src/preload/**/*", "src/shared/**/*", "tests/**/*"],
+  "exclude": ["tests/fixtures/**/*"]
 }

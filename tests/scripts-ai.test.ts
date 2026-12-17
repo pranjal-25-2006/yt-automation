@@ -298,7 +298,7 @@ describe('migration 3', () => {
     db.prepare(`INSERT INTO content_items (id, client_id, title, created_at, updated_at) VALUES ('i1', 'c1', 'x', ?, ?)`).run(ts, ts)
     db.prepare(`INSERT INTO scripts (id, content_item_id, version, language, body, created_at, updated_at) VALUES ('s1', 'i1', 1, 'en', ?, ?, ?)`).run(JSON.stringify(BODY), ts, ts)
     db.prepare(`INSERT INTO usage_log (id, client_id, step, model, cost_usd, cost_inr, inr_rate, created_at, updated_at) VALUES ('u1', 'c1', 'script', 'm', 1, 85, 85, ?, ?)`).run(ts, ts)
-    expect(migrate(db)).toEqual([3, 4, 5, 6, 7, 8])
+    expect(migrate(db)).toEqual([3, 4, 5, 6, 7, 8, 9])
     expect(db.prepare('SELECT source, change_note FROM scripts').get()).toEqual({ source: 'generated', change_note: null })
     expect(db.prepare('SELECT budget_override FROM usage_log').get()).toEqual({ budget_override: 0 })
   })

@@ -10,7 +10,7 @@ interface Row {
   content_item_id: string
   version: number
   mode: string
-  template: TemplateId
+  template: TemplateId | null
   aspect: Aspect
   props: string | null
   file_path: string | null
@@ -37,7 +37,8 @@ function toVideo(r: Row): VideoVersion {
     id: r.id,
     contentItemId: r.content_item_id,
     version: r.version,
-    template: r.template,
+    mode: r.mode === 'custom' ? 'custom' : 'template',
+    template: r.mode === 'custom' ? null : r.template,
     aspect: r.aspect,
     props,
     status: r.status,
@@ -102,6 +103,21 @@ export function createVideosRepo(db: Database.Database) {
       return mustGet(id)
     },
 
+    /** A new version that renders a Claude-written animation. Props hold animationId and the slot text. */
+    createCustom(contentItemId: string, aspect: Aspect, props: { animationId: string; slots: Record<string, string> }): VideoVersion {
+      if (!cardStatus(contentItemId)) throw new Error('Content item not found')
+      const id = randomUUID()
+      const ts = nowIso()
+      db.transaction(() => {
+        const next = ((db.prepare('SELECT MAX(version) AS v FROM videos WHERE content_item_id = ?').get(contentItemId) as { v: number | null }).v ?? 0) + 1
+        db.prepare(
+          `INSERT INTO videos (id, content_item_id, version, mode, template, aspect, props, status, created_at, updated_at)
+           VALUES (?, ?, ?, 'custom', NULL, ?, ?, 'draft', ?, ?)`
+        ).run(id, contentItemId, next, aspect, JSON.stringify(props), ts, ts)
+      })()
+      return mustGet(id)
+    },
+
     /** Saves edited props. A rendered file stays until the next render replaces it. */
     update(id: string, patch: { aspect?: Aspect; props: Record<string, unknown> }): VideoVersion {
       const v = mustGet(id)
@@ -113,6 +129,15 @@ export function createVideosRepo(db: Database.Database) {
         nowIso(),
         id
       )
+      return mustGet(id)
+    },
+
+    /** Points a custom version at fixed code while it renders. Never touches an approved version. */
+    setAnimation(id: string, props: { animationId: string; slots: Record<string, string> }): VideoVersion {
+      const v = mustGet(id)
+      if (v.mode !== 'custom') throw new Error('This version is not a custom animation')
+      if (v.status === 'approved') throw new Error('An approved video cannot be changed. Make a new version.')
+      db.prepare('UPDATE videos SET props = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(props), nowIso(), id)
       return mustGet(id)
     },
 

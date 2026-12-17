@@ -250,7 +250,9 @@ export interface VideoVersion {
   id: string
   contentItemId: string
   version: number
-  template: TemplateId
+  /** 'custom' versions are Claude-written animations: template is null and props hold animationId and slot text. */
+  mode: 'template' | 'custom'
+  template: TemplateId | null
   aspect: Aspect
   props: Record<string, unknown>
   status: VideoStatus

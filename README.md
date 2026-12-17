@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 8 (this version): post numbers, an analytics tab per client, a monthly "What worked" summary and a client report PDF, on top of Phase 7.**
+Built in phases. **Phase 9 (this version): custom animation mode. Claude writes a new animation in code from the script, the app checks it and renders it in a locked-down worker, and good ones can be saved as templates. On top of Phase 8.**
 
 ## Run it
 
@@ -84,7 +84,7 @@ Database migration `0002_crm` upgrades a Phase 1 database in place and keeps its
 
 - **Model routing.** Three tiers, set in Settings > Models and prices: Fast (captions, metadata;
   `claude-haiku-5-5`), Standard (scripts, hooks, research; `claude-sonnet-5-5`) and Strong (animation
-  code only, Phase 8; `claude-opus-5-5`). Each model needs a price row before it can be used.
+  code only, Phase 9; `claude-opus-5-5`). Each model needs a price row before it can be used.
 - **Prompt caching.** The house voice and the client's brand profile go in the system prompt with cache
   breakpoints, so repeat calls for the same client read them from cache.
 - **Structured output.** Every call asks for JSON that matches a schema, then checks it with Zod. If the
@@ -312,6 +312,38 @@ client briefs, client decisions and dashboard uploads.
 Database migration `0008_analytics` adds a source to snapshots, last check and problem to posts, and the
 `monthly_reports` table. It upgrades a Phase 7 database in place.
 
+## Phase 9: what works (custom animation mode)
+
+- **Where.** On a card's Video tab, "New version" now offers **Custom animation** beside the templates:
+  pick 9:16, 1:1 or 4:5, a length (3 to 60 seconds) and optional direction, then "Write with Claude".
+  Claude (Strong tier, `claude-opus-5-5`, on your Claude plan or API key, with the usual budget warning
+  at 80% and block at 100% with "Run anyway") writes a new Remotion animation in TSX from the approved
+  script, the brand colours and the logo. Prompt: `prompts/custom-animation.md`.
+- **Words stay editable.** Every word on screen comes from named text slots with a character limit. The
+  panel shows each slot as a box; change the words and render again without asking Claude.
+- **Checks before anything runs.** The code must pass three checks first:
+  1. **Safety rules:** only `react`, `remotion` (drawing and timing only) and the app's `Logo` may be
+     imported; only plain HTML and SVG tags; no network, files, timers, `eval`, links, images or
+     outside URLs; exactly one default export. Anything else is refused with the line number.
+  2. **Type check:** the bundled TypeScript compiler checks the code against the allowed types.
+  3. **Lint:** the safety rules double as the lint (banned names, globals, string tricks).
+- **Isolated render.** The code never runs in the app window. A separate worker process renders it
+  with outside network switched off (only this computer's own loopback is allowed), inside a page with
+  a strict content policy (no connections, no frames, no outside scripts) where globals like `fetch`,
+  `window` and `Function` are switched off. The output must stay inside the card's render folder, and a
+  render that runs past 15 minutes is stopped. Your keys and data are never passed to the worker.
+- **Automatic fixes.** If the checks or the render fail, the error goes back to Claude for a fix, at most
+  2 times. After that the version shows the error and the code, and you can ask for a change in your own
+  words ("Ask Claude") or write it again. Every version of the code is kept.
+- **Templates.** A version that rendered and has no error can be saved as a template for that client
+  ("Save as template"). New versions from a template reuse the code with new words, with no Claude call
+  and no cost, and are never changed automatically.
+- **Same approval gate.** Custom animations go through Video review and the approval like every other
+  version. Once approved, the code, the words and the video are locked.
+
+Database migration `0009_animations` adds the `animations` table (code is frozen once saved; a change
+makes a new row) and lets a video version be a custom animation. It upgrades a Phase 8 database in place.
+
 ## Data folder
 
 | OS | Location |
@@ -330,6 +362,7 @@ src/main/      Electron main process: db, migrations, repos, keychain, logger, j
 src/preload/   the window.api bridge
 src/renderer/  React screens: onboarding, pipeline board, clients and client page, calendar, tasks, settings
 src/templates/ Remotion video templates and bundled Noto fonts (bundled by scripts/bundle-templates.mjs)
+src/animation-runner/ the locked-down page that runs custom animation code (resources/animation-bundle)
 prompts/       versioned prompt files
 evals/         20 sample briefs, grader and the eval runner
 tests/         Vitest unit tests
@@ -409,6 +442,18 @@ tests/         Vitest unit tests
 - Phase 8 in the real app (headless Linux) with 14 seeded posts for one client: the Analytics tab at 30
   days, top posts and best times, typed-in numbers clearing a Meta 48 hour message, and the November
   PDF saved and opened. The summary was not written for real (no signed-in Claude on the build machine).
+- Phase 9 tests (fake Claude Code, fake render): the safety check on good and bad code (imports,
+  tags, globals, string tricks, one export), the real TypeScript check, writing with the Strong model,
+  two automatic fixes then the error shown, a passing fix counted, a failed render sent back and the
+  version pointed at the fixed code, slot limits, templates (save rules, reuse with no Claude call,
+  another client refused), frozen code, the approval gate, every new IPC channel, and the worker's
+  network block and folder check. 256 tests pass in the app (1 skipped).
+- Phase 9 real renders (headless Linux): the prompt's example animation with a logo, checked, type
+  checked and rendered in the worker to a 6 second 1080x1920 H.264 MP4; hand-made code that skipped the
+  check could not call `fetch` inside the page. In the real app with a seeded sample (the prompt's
+  example, not a live Claude answer): the custom panel, "Show the code", "Render again" through the
+  worker, and a new version from a saved template with new words. Claude did not write an animation
+  for real here (no signed-in Claude on the build machine).
 - Not yet run: real Meta, Buffer or Zernio numbers (needs the client's keys; tested with fake APIs).
 - Not yet run: a real `claude -p` call on your plan, the dashboard on Vercel, or a Vercel Blob upload.
 - Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
@@ -420,5 +465,5 @@ tests/         Vitest unit tests
 
 ## Coming next
 
-9 custom animation mode · 10 installers and auto-update.
+10 installers, auto-update and local crash logs.
 A client's own API key for briefs that run without you pressing Run is not built yet.

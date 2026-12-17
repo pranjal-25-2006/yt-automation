@@ -7,3 +7,4 @@ dist/
 *.sqlite-*
 evals/results/
 resources/remotion-bundle/
+resources/animation-bundle/

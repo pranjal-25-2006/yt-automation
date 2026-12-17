@@ -31,6 +31,8 @@ import type { PostingService } from './services/posting'
 import type { PipelineService } from './services/pipeline'
 import type { StyleService } from './services/styles'
 import type { AnalyticsService } from './services/analytics'
+import type { AnimationService } from './services/animations'
+import { fromTemplateSchema, reviseAnimationSchema, saveTemplateSchema, setSlotsSchema, writeAnimationSchema } from '@shared/animation'
 import type { WeekService } from './services/week'
 import type { DashboardService } from './services/dashboard'
 
@@ -78,6 +80,8 @@ export interface IpcDeps {
   dashboard?: DashboardService
   /** Phase 8 analytics and monthly reports. Missing in tests that don't need them. */
   analytics?: AnalyticsService
+  /** Phase 9 custom animations. Missing in tests that don't need them. */
+  animations?: AnimationService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -107,6 +111,10 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
   const analytics = () => {
     if (!d.analytics) throw new Error('Analytics is not available in this build.')
     return d.analytics
+  }
+  const anim = () => {
+    if (!d.animations) throw new Error('Custom animations are not available in this build.')
+    return d.animations
   }
   const styles = () => {
     if (!d.styles) throw new Error('Client styles are not available in this build.')
@@ -378,6 +386,27 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.analyticsReports]: (cid) => analytics().reports(id.parse(cid)),
     [CHANNELS.analyticsReport]: (cid, month) => analytics().report(id.parse(cid), z.string().parse(month)),
     [CHANNELS.analyticsExportPdf]: (cid, month) => analytics().exportPdf(id.parse(cid), z.string().parse(month)),
+    [CHANNELS.animationsWrite]: (input) => anim().write(writeAnimationSchema.parse(input)),
+    [CHANNELS.animationsRevise]: (input) => {
+      const r = reviseAnimationSchema.parse(input)
+      return anim().revise(r.animationId, r.direction, r.override)
+    },
+    [CHANNELS.animationsSetSlots]: (input) => {
+      const s = setSlotsSchema.parse(input)
+      return anim().setSlots(s.videoId, s.slots)
+    },
+    [CHANNELS.animationsGet]: (aid) => anim().get(id.parse(aid)),
+    [CHANNELS.animationsForItem]: (cid) => anim().forItem(id.parse(cid)),
+    [CHANNELS.animationsTemplates]: (cid) => anim().templates(id.parse(cid)),
+    [CHANNELS.animationsSaveTemplate]: (input) => {
+      const s = saveTemplateSchema.parse(input)
+      return anim().saveTemplate(s.animationId, s.name)
+    },
+    [CHANNELS.animationsRemoveTemplate]: (aid) => anim().removeTemplate(id.parse(aid)),
+    [CHANNELS.animationsFromTemplate]: (input) => {
+      const f = fromTemplateSchema.parse(input)
+      return anim().fromTemplate(f.templateId, f.contentItemId, f.slots)
+    },
     [CHANNELS.dashboardStatus]: () => dash().status(),
     [CHANNELS.dashboardSync]: () => dash().sync(),
     [CHANNELS.dashboardLogins]: (cid) => dash().logins(id.parse(cid)),

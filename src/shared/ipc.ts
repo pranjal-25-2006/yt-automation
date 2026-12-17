@@ -12,6 +12,7 @@ import type {
 } from './posting'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
 import type { AnalyticsOverview, ManualMetricsInput, MonthlyReport, MonthlyStats, OverviewInput, RefreshResult, Snapshot, WriteReportInput } from './analytics'
+import type { Animation, FromTemplateInput, ReviseAnimationInput, WriteAnimationInput } from './animation'
 import type { ApproveScriptsInput, ApproveWeekInput, ClientStyle, LearnStyleInput, PipelineRun, StartRunInput, StyleInput, WeekOverview, WeekResult } from './runs'
 
 export interface CaptionTrackInfo {
@@ -261,6 +262,21 @@ export interface RendererApi {
     /** Prints the read-only client report to a PDF the user picks a place for. path is null when cancelled. */
     exportPdf(clientId: string, month: string): Promise<Result<{ path: string | null }>>
   }
+  animations: {
+    /** Claude (strongest model) writes a new animation for the card. The app checks it, fixes it up to twice, and queues the render. */
+    write(input: WriteAnimationInput): Promise<Result<AiResult<{ animation: Animation; video: VideoVersion }>>>
+    /** Claude changes an animation as asked. Makes a new version; the old one stays. */
+    revise(input: ReviseAnimationInput): Promise<Result<AiResult<{ animation: Animation; video: VideoVersion }>>>
+    /** New on-screen text for a custom version. No Claude call. */
+    setSlots(input: { videoId: string; slots: Record<string, string> }): Promise<Result<VideoVersion>>
+    get(animationId: string): Promise<Result<Animation>>
+    forItem(contentItemId: string): Promise<Result<Animation[]>>
+    templates(clientId: string): Promise<Result<Animation[]>>
+    saveTemplate(input: { animationId: string; name: string }): Promise<Result<Animation>>
+    removeTemplate(animationId: string): Promise<Result<Animation>>
+    /** A new version from a saved template with new text, rendered without calling Claude. */
+    fromTemplate(input: FromTemplateInput): Promise<Result<{ animation: Animation; video: VideoVersion }>>
+  }
   dashboard: {
     status(): Promise<Result<DashboardStatus>>
     /** Pushes drafts and logins, then pulls the clients' decisions and briefs. */
@@ -402,6 +418,15 @@ export const CHANNELS = {
   analyticsReports: 'analytics:reports',
   analyticsReport: 'analytics:report',
   analyticsExportPdf: 'analytics:export-pdf',
+  animationsWrite: 'animations:write',
+  animationsRevise: 'animations:revise',
+  animationsSetSlots: 'animations:set-slots',
+  animationsGet: 'animations:get',
+  animationsForItem: 'animations:for-item',
+  animationsTemplates: 'animations:templates',
+  animationsSaveTemplate: 'animations:save-template',
+  animationsRemoveTemplate: 'animations:remove-template',
+  animationsFromTemplate: 'animations:from-template',
   dashboardStatus: 'dashboard:status',
   dashboardSync: 'dashboard:sync',
   dashboardLogins: 'dashboard:logins',

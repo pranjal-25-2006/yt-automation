@@ -12,13 +12,21 @@ asarUnpack:
   # Executables can't run from inside the asar archive.
   - 'node_modules/ffmpeg-static/**'
   - 'node_modules/@remotion/compositor-*/**'
+  # Custom animation checks: the esbuild and TypeScript binaries.
+  - 'node_modules/esbuild/**'
+  - 'node_modules/@esbuild/**'
+  - 'node_modules/typescript/**'
+  - 'node_modules/@typescript/**'
 extraResources:
   - from: resources
     to: resources
-    filter: ['**/*', '!remotion-bundle/**']
+    filter: ['**/*', '!remotion-bundle/**', '!animation-bundle/**']
   # The video templates, built by `npm run bundle:templates`.
   - from: resources/remotion-bundle
     to: remotion-bundle
+  # The locked-down page that runs custom animation code (Phase 9).
+  - from: resources/animation-bundle
+    to: animation-bundle
 win:
   target: nsis
 nsis:

@@ -162,6 +162,17 @@ const api: RendererApi = {
     report: (clientId, month) => call(CHANNELS.analyticsReport, clientId, month),
     exportPdf: (clientId, month) => call(CHANNELS.analyticsExportPdf, clientId, month)
   },
+  animations: {
+    write: (input) => call(CHANNELS.animationsWrite, input),
+    revise: (input) => call(CHANNELS.animationsRevise, input),
+    setSlots: (input) => call(CHANNELS.animationsSetSlots, input),
+    get: (id) => call(CHANNELS.animationsGet, id),
+    forItem: (contentItemId) => call(CHANNELS.animationsForItem, contentItemId),
+    templates: (clientId) => call(CHANNELS.animationsTemplates, clientId),
+    saveTemplate: (input) => call(CHANNELS.animationsSaveTemplate, input),
+    removeTemplate: (id) => call(CHANNELS.animationsRemoveTemplate, id),
+    fromTemplate: (input) => call(CHANNELS.animationsFromTemplate, input)
+  },
   dashboard: {
     status: () => call(CHANNELS.dashboardStatus),
     sync: () => call(CHANNELS.dashboardSync),

@@ -29,6 +29,7 @@ import { TemplateVideo } from '../../../templates/templates'
 import { loadFonts } from '../../../templates/fonts'
 import { api, unwrap } from '../lib/api'
 import { ErrorNote, Modal } from './Modal'
+import { CustomAnimationPanel, NewCustomAnimation } from './CustomAnimation'
 
 // The player types props as a plain record; the template takes RenderInput.
 const PreviewVideo = TemplateVideo as unknown as React.ComponentType<Record<string, unknown>>
@@ -108,6 +109,7 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
 
   const current = versions?.find((v) => v.id === selectedId) ?? null
   const template = current?.template
+  const custom = current?.mode === 'custom'
 
   const loadFiles = useCallback(async () => {
     setFiles(await unwrap(api.media.list(item.clientId)))
@@ -136,6 +138,12 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
     unwrap(api.scripts.list(item.id)).then(setScripts, () => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id])
+
+  // Claude's animation code never runs in this window, so a custom version shows its rendered MP4.
+  useEffect(() => {
+    if (!current || current.mode !== 'custom' || !current.filePath || current.status === 'rendering') return
+    unwrap(api.videos.fileUrl(current.id)).then(setShowFile, () => {})
+  }, [current?.id, current?.mode, current?.filePath, current?.status])
 
   // While a render runs, poll its progress.
   const rendering = versions?.some((v) => v.status === 'rendering')
@@ -252,7 +260,7 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
 
   const render = () =>
     act('Starting the render…', async () => {
-      if (dirty) await save()
+      if (dirty && !custom) await save()
       await unwrap(api.videos.render(current!.id))
       setShowFile(null)
       await load(current!.id, true)
@@ -498,7 +506,7 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
               }}
             >
               <b>v{v.version} · {v.aspect}</b>
-              <span className="tiny muted">{TEMPLATE_INFO[v.template].label}</span>
+              <span className="tiny muted">{v.template ? TEMPLATE_INFO[v.template].label : 'Custom animation'}</span>
               <span className={`tiny vst-${v.status}`}>{STATUS[v.status]}{v.reviewAt && v.status === 'ready' ? ' · in review' : ''}</span>
             </button>
           ))}
@@ -530,16 +538,44 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
                   </button>
                 ))}
               </div>
+              <NewCustomAnimation
+                item={item}
+                busy={busy}
+                act={act}
+                setNote={setNote}
+                defaultAspect={settings.defaultAspect}
+                onCreated={async (id) => {
+                  setPicking(false)
+                  setShowFile(null)
+                  lastLoaded.current = ''
+                  await load(id)
+                  onChanged()
+                }}
+              />
               {versions && versions.length > 0 && (
                 <div className="row">
                   <button className="btn ghost small" onClick={() => setPicking(false)}>Back</button>
                 </div>
               )}
             </>
+          ) : custom ? (
+            <CustomAnimationPanel
+              item={item}
+              busy={busy}
+              act={act}
+              setNote={setNote}
+              video={current}
+              onChanged={async (id) => {
+                setShowFile(null)
+                lastLoaded.current = ''
+                await load(id ?? current.id)
+                onChanged()
+              }}
+            />
           ) : (
             <>
               <div className="row wrap">
-                <h3>v{current.version} · {TEMPLATE_INFO[current.template].label}</h3>
+                <h3>v{current.version} · {template ? TEMPLATE_INFO[template].label : ''}</h3>
                 <span className="grow" />
                 <div className="seg" role="group" aria-label="Video size">
                   {ASPECT_LIST.map((a) => (
@@ -643,13 +679,17 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
                   />
                 ) : (
                   <div className="center-note muted tiny">
-                    {problem ?? 'Loading preview…'}
+                    {custom
+                      ? current.status === 'rendering'
+                        ? 'Rendering in the locked worker…'
+                        : 'Custom animations show here once rendered. The code only runs in the render worker, never in this window.'
+                      : problem ?? 'Loading preview…'}
                   </div>
                 )}
               </div>
               {problem && shown && !showFile && <div className="notice warn">{problem} The preview shows the last version that worked.</div>}
               <p className="muted tiny">
-                {showFile ? 'Playing the rendered MP4.' : `Live preview · ${(frames / FPS).toFixed(1)} s · ${size.width}×${size.height}`}
+                {showFile ? 'Playing the rendered MP4.' : custom ? `${size.width}×${size.height}` : `Live preview · ${(frames / FPS).toFixed(1)} s · ${size.width}×${size.height}`}
               </p>
 
               {current.status === 'rendering' && (
@@ -664,13 +704,13 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
               {current.status === 'failed' && current.error && <div className="notice err">{current.error}</div>}
 
               <div className="row wrap">
-                {editable && (
+                {editable && !custom && (
                   <button className="btn" disabled={!!busy || !dirty} onClick={() => act('Saving…', save)}>
                     Save
                   </button>
                 )}
                 {editable && (
-                  <button className="btn primary" disabled={!!busy || !parsed?.success} onClick={render}>
+                  <button className="btn primary" disabled={!!busy || (!custom && !parsed?.success)} onClick={render}>
                     {current.filePath ? 'Render again' : 'Render MP4'}
                   </button>
                 )}
@@ -682,7 +722,7 @@ export function VideoEditor({ item, client, settings, onChanged, onClose }: Prop
                     {current.fileName} · {current.durationS?.toFixed(1)} s{current.sizeBytes ? ` · ${mb(current.sizeBytes)}` : ''}
                   </p>
                   <div className="row wrap">
-                    <button className="btn small" onClick={showFile ? () => setShowFile(null) : playRendered}>{showFile ? 'Back to preview' : 'Play MP4'}</button>
+                    {!custom && <button className="btn small" onClick={showFile ? () => setShowFile(null) : playRendered}>{showFile ? 'Back to preview' : 'Play MP4'}</button>}
                     <button className="btn small" onClick={() => act('Opening…', () => unwrap(api.videos.open(current.id)))}>Open</button>
                     <button className="btn small" onClick={() => act('Opening…', () => unwrap(api.videos.showInFolder(current.id)))}>Show in folder</button>
                   </div>
