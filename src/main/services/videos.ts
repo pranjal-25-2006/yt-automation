@@ -56,6 +56,8 @@ export interface VideoServiceDeps {
   /** Replaced in tests. */
   render?: typeof renderTemplate
   ffmpegBin?: string
+  /** Told when a render ends, done or failed. The pipeline uses it to send videos for review. */
+  onRendered?: (videoId: string) => void
 }
 
 const safeName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_').slice(0, 120) || 'file'
@@ -220,6 +222,11 @@ export function createVideoService(d: VideoServiceDeps) {
     } finally {
       controllers.delete(videoId)
       busy = null
+      try {
+        d.onRendered?.(videoId)
+      } catch (err) {
+        d.logger.warn('after render', err instanceof Error ? err.message : String(err))
+      }
     }
   }
 

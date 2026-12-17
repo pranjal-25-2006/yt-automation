@@ -4,6 +4,7 @@ import hookVariants from '../../../prompts/hook-variants.md?raw'
 import captionHashtags from '../../../prompts/caption-hashtags.md?raw'
 import templateProps from '../../../prompts/template-props.md?raw'
 import researchSummary from '../../../prompts/research-summary.md?raw'
+import ideaGenerator from '../../../prompts/idea-generator.md?raw'
 
 export interface Prompt {
   name: string
@@ -32,6 +33,7 @@ export const PROMPTS = {
   'hook-variants': parsePrompt(hookVariants),
   'caption-hashtags': parsePrompt(captionHashtags),
   'template-props': parsePrompt(templateProps),
-  'research-summary': parsePrompt(researchSummary)
+  'research-summary': parsePrompt(researchSummary),
+  'idea-generator': parsePrompt(ideaGenerator)
 } as const
 export type PromptName = Exclude<keyof typeof PROMPTS, 'brand-voice'>

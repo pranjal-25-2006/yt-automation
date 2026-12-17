@@ -132,6 +132,13 @@ const api: RendererApi = {
     showExport: (id) => call(CHANNELS.postingShowExport, id),
     openPublished: (id) => call(CHANNELS.postingOpenPublished, id),
     list: (clientId) => call(CHANNELS.postingList, clientId)
+  },
+  runs: {
+    start: (input) => call(CHANNELS.runsStart, input),
+    list: (clientId) => call(CHANNELS.runsList, clientId),
+    get: (id) => call(CHANNELS.runsGet, id),
+    resume: (id) => call(CHANNELS.runsResume, id),
+    cancel: (id) => call(CHANNELS.runsCancel, id)
   }
 }
 

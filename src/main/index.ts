@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { delimiter, join } from 'node:path'
 import { openDatabase } from './db/connection'
@@ -29,6 +30,8 @@ import { createResearchRepo } from './db/repos/research'
 import { createResearchService } from './services/research'
 import { createPostsRepo } from './db/repos/posts'
 import { createPostingService } from './services/posting'
+import { createPipelineService } from './services/pipeline'
+import { createPipelineRepo } from './db/repos/pipeline'
 import { createManualProvider } from './posting/manual'
 import { createBufferProvider } from './posting/buffer'
 import { createZernioProvider } from './posting/zernio'
@@ -87,6 +90,7 @@ app.whenReady().then(async () => {
   const db = openDatabase(paths.db)
   const keychain = createKeychain(osKeychainBackend())
   const jobs = createJobQueue(db)
+  let afterRender: (videoId: string) => void = () => undefined
 
   const clients = createClientsRepo(db)
   const settings = createSettingsRepo(db)
@@ -153,7 +157,8 @@ app.whenReady().then(async () => {
       // Test hook: use a Chrome that is already on disk instead of downloading one.
       browserExecutable: process.env.YTA_BROWSER_EXECUTABLE || undefined
     },
-    whisperDeps: loadWhisperDeps
+    whisperDeps: loadWhisperDeps,
+    onRendered: (videoId) => afterRender(videoId)
   })
   videoService.recoverStuck()
 
@@ -183,6 +188,43 @@ app.whenReady().then(async () => {
   const postingTimer = setInterval(() => {
     posting.tick().catch((err) => logger.error('posting tick', err))
   }, 30_000)
+  // ---- client pipelines (Phase 7) ----
+  const queuedRuns = new Set<string>()
+  const runs = createPipelineService({
+    pipeline: createPipelineRepo(db),
+    clients,
+    content,
+    scripts,
+    videos,
+    media,
+    research,
+    claude,
+    scriptService,
+    videoService,
+    enqueue: (runId) => {
+      if (queuedRuns.has(runId)) return
+      queuedRuns.add(runId)
+      jobs.enqueue('pipeline', { runId })
+    },
+    logger
+  })
+  jobs.register('pipeline', async (p) => {
+    const { runId } = z.object({ runId: z.string().uuid() }).parse(p)
+    queuedRuns.delete(runId)
+    // advance() records its own errors on the run, so the queue never retries a run by itself.
+    const r = await runs.advance(runId)
+    return { status: r.status }
+  })
+  afterRender = (videoId) => runs.onRendered(videoId)
+  runs.recover()
+  const runsTimer = setInterval(() => {
+    try {
+      runs.tick()
+    } catch (err) {
+      logger.error('pipeline tick', err)
+    }
+  }, 60_000)
+
   // Start the queue only once every job type has its handler.
   jobs.start()
 
@@ -230,7 +272,8 @@ app.whenReady().then(async () => {
     showInFolder: (p) => shell.showItemInFolder(p),
     research,
     researchService,
-    posting
+    posting,
+    runs
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {
@@ -257,6 +300,7 @@ app.whenReady().then(async () => {
 
   app.on('before-quit', () => {
     clearInterval(postingTimer)
+    clearInterval(runsTimer)
     jobs.stop()
     void mediaServer?.then((m) => m.close())
     db.close()

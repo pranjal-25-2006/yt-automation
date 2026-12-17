@@ -7,16 +7,17 @@ import { ErrorNote } from '../components/Modal'
 import { TaskQuickAdd } from '../components/TaskQuickAdd'
 import { ResearchPanel } from '../components/ResearchPanel'
 import { PostingConnections } from '../components/PostingConnections'
+import { RunPanel } from '../components/RunPanel'
 import { api, unwrap } from '../lib/api'
 import { blank, dueTone, shortDate, splitList } from '../lib/format'
 
-const TABS = ['Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Posting', 'Tasks'] as const
+const TABS = ['Run', 'Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Posting', 'Tasks'] as const
 type Tab = (typeof TABS)[number]
 const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
 export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string; onBack: () => void; onOpenBoard: (id: string) => void }) {
   const [client, setClient] = useState<Client | null>(null)
-  const [tab, setTab] = useState<Tab>('Overview')
+  const [tab, setTab] = useState<Tab>('Run')
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
@@ -44,6 +45,7 @@ export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
+      {tab === 'Run' && <RunPanel clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
       {tab === 'Overview' && <Overview client={client} onSaved={load} />}
       {tab === 'Briefs' && <Briefs clientId={client.id} />}
       {tab === 'References' && <References clientId={client.id} />}

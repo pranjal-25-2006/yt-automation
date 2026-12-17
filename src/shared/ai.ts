@@ -19,6 +19,7 @@ export const TIER_FOR = {
   hooks: 'standard',
   section: 'standard',
   research: 'standard',
+  ideas: 'standard',
   animation: 'strong'
 } as const satisfies Record<string, Tier>
 

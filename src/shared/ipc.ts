@@ -10,6 +10,7 @@ import type {
   ConnectionInput, PostingAccount, PostingConnection, PostingContext, PostMetricsResult, PostRecord, SchedulePostInput
 } from './posting'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
+import type { PipelineRun, StartRunInput } from './runs'
 
 export interface CaptionTrackInfo {
   id: string
@@ -219,6 +220,14 @@ export interface RendererApi {
     openPublished(postId: string): Promise<Result<true>>
     list(clientId: string): Promise<Result<PostRecord[]>>
   }
+  runs: {
+    /** Starts a pipeline run: prompt to ideas, scripts and videos. Stops at each review. */
+    start(input: StartRunInput): Promise<Result<PipelineRun>>
+    list(clientId: string): Promise<Result<PipelineRun[]>>
+    get(runId: string): Promise<Result<PipelineRun>>
+    resume(runId: string): Promise<Result<PipelineRun>>
+    cancel(runId: string): Promise<Result<PipelineRun>>
+  }
 }
 
 export const CHANNELS = {
@@ -321,5 +330,10 @@ export const CHANNELS = {
   postingMetrics: 'posting:metrics',
   postingShowExport: 'posting:showExport',
   postingOpenPublished: 'posting:openPublished',
-  postingList: 'posting:list'
+  postingList: 'posting:list',
+  runsStart: 'runs:start',
+  runsList: 'runs:list',
+  runsGet: 'runs:get',
+  runsResume: 'runs:resume',
+  runsCancel: 'runs:cancel'
 } as const

@@ -28,6 +28,7 @@ import type { ResearchRepo } from './db/repos/research'
 import type { ResearchService } from './services/research'
 import { registerSecret, type Logger } from './logger'
 import type { PostingService } from './services/posting'
+import type { PipelineService } from './services/pipeline'
 
 export interface IpcDeps {
   clients: ClientsRepo
@@ -63,6 +64,8 @@ export interface IpcDeps {
   research: ResearchRepo
   researchService: ResearchService
   posting: PostingService
+  /** Phase 7 pipeline runs. Missing in tests that don't need them. */
+  runs?: PipelineService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -85,6 +88,10 @@ const id = z.string().uuid()
  */
 export function createHandlers(d: IpcDeps): Record<string, Handler> {
   let keychainOk: boolean | undefined
+  const runs = () => {
+    if (!d.runs) throw new Error('Pipeline runs are not available in this build.')
+    return d.runs
+  }
   const h: Record<string, Handler> = {
     [CHANNELS.appInfo]: () => ({ ...d.info(), keychainAvailable: (keychainOk ??= d.keychain.available()) }),
     [CHANNELS.settingsGet]: () => d.settings.get(),
@@ -319,6 +326,12 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
       await d.openUrl(ad.libraryUrl)
       return true as const
     },
+    [CHANNELS.runsStart]: (input) => runs().start(input as never),
+    [CHANNELS.runsList]: (cid) => runs().list(id.parse(cid)),
+    [CHANNELS.runsGet]: (rid) => runs().get(id.parse(rid)),
+    [CHANNELS.runsResume]: (rid) => runs().resume(id.parse(rid)),
+    [CHANNELS.runsCancel]: (rid) => runs().cancel(id.parse(rid)),
+
     [CHANNELS.postingConnections]: (cid) => d.posting.connections(id.parse(cid)),
     [CHANNELS.postingConnect]: (input) => d.posting.connect(input),
     [CHANNELS.postingRefreshChannels]: (cid) => d.posting.refreshChannels(id.parse(cid)),

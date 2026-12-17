@@ -4,7 +4,7 @@ import { MIGRATIONS, migrate } from '../src/main/db/migrate'
 
 const TABLES = [
   'settings', 'clients', 'connected_accounts', 'briefs', 'refs', 'competitors', 'research_notes',
-  'content_items', 'scripts', 'videos', 'approvals', 'posts', 'posting_connections', 'analytics_snapshots', 'usage_log', 'tasks', 'jobs', 'library_ads'
+  'content_items', 'scripts', 'videos', 'approvals', 'posts', 'posting_connections', 'analytics_snapshots', 'usage_log', 'tasks', 'jobs', 'library_ads', 'pipeline_runs', 'pipeline_items'
 ]
 
 const LATEST = Math.max(...MIGRATIONS.map((m) => m.version))
@@ -18,7 +18,7 @@ describe('migrations', () => {
     db.prepare(`INSERT INTO content_items (id, client_id, title, created_at, updated_at) VALUES ('i1', 'c1', 'x', ?, ?)`).run(ts, ts)
     db.prepare(`INSERT INTO approvals (id, entity_type, entity_id, decision, approved_by, created_at, updated_at)
       VALUES ('a1', 'content_item', 'i1', 'approved', 'P', ?, ?)`).run(ts, ts)
-    expect(migrate(db)).toEqual([2, 3, 4, 5, 6])
+    expect(migrate(db)).toEqual([2, 3, 4, 5, 6, 7])
     expect(db.prepare('SELECT decision FROM approvals WHERE id = ?').get('a1')).toEqual({ decision: 'approved' })
     // The gate still works after the table rebuild.
     db.prepare(`UPDATE content_items SET status='approved' WHERE id='i1'`).run()
@@ -28,7 +28,7 @@ describe('migrations', () => {
 
   it('creates every table on a fresh database and sets user_version', () => {
     const db = new Database(':memory:')
-    expect(migrate(db)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(migrate(db)).toEqual([1, 2, 3, 4, 5, 6, 7])
     const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((r) => r.name)
     for (const t of TABLES) expect(names).toContain(t)
     expect(db.pragma('user_version', { simple: true })).toBe(LATEST)
