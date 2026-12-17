@@ -11,6 +11,7 @@ import type {
   ConnectionInput, PostingAccount, PostingConnection, PostingContext, PostMetricsResult, PostRecord, SchedulePostInput
 } from './posting'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
+import type { AnalyticsOverview, ManualMetricsInput, MonthlyReport, MonthlyStats, OverviewInput, RefreshResult, Snapshot, WriteReportInput } from './analytics'
 import type { ApproveScriptsInput, ApproveWeekInput, ClientStyle, LearnStyleInput, PipelineRun, StartRunInput, StyleInput, WeekOverview, WeekResult } from './runs'
 
 export interface CaptionTrackInfo {
@@ -244,6 +245,22 @@ export interface RendererApi {
     /** Approves each video and schedules it in its slot. Needs confirm: true from the dialog. */
     approveWeek(input: ApproveWeekInput): Promise<Result<WeekResult[]>>
   }
+  analytics: {
+    /** The client's Analytics tab: totals, daily gains, top posts and best times for 7, 30 or 90 days. */
+    overview(input: OverviewInput): Promise<Result<AnalyticsOverview>>
+    /** Asks Buffer, Zernio or Meta for the client's latest numbers now. */
+    refresh(clientId: string): Promise<Result<RefreshResult>>
+    /** Numbers typed in by hand for one published post. */
+    saveManual(input: ManualMetricsInput): Promise<Result<Snapshot>>
+    postSnapshots(postId: string): Promise<Result<Snapshot[]>>
+    stats(clientId: string, month: string): Promise<Result<MonthlyStats>>
+    /** Claude writes the month's "What worked" summary; that month's cards move to Reported. */
+    writeMonthly(input: WriteReportInput): Promise<Result<AiResult<{ report: MonthlyReport; moved: number }>>>
+    reports(clientId: string): Promise<Result<MonthlyReport[]>>
+    report(clientId: string, month: string): Promise<Result<MonthlyReport | null>>
+    /** Prints the read-only client report to a PDF the user picks a place for. path is null when cancelled. */
+    exportPdf(clientId: string, month: string): Promise<Result<{ path: string | null }>>
+  }
   dashboard: {
     status(): Promise<Result<DashboardStatus>>
     /** Pushes drafts and logins, then pulls the clients' decisions and briefs. */
@@ -376,6 +393,15 @@ export const CHANNELS = {
   weekOverview: 'week:overview',
   weekApproveScripts: 'week:approve-scripts',
   weekApproveWeek: 'week:approve-week',
+  analyticsOverview: 'analytics:overview',
+  analyticsRefresh: 'analytics:refresh',
+  analyticsSaveManual: 'analytics:save-manual',
+  analyticsPostSnapshots: 'analytics:post-snapshots',
+  analyticsStats: 'analytics:stats',
+  analyticsWriteMonthly: 'analytics:write-monthly',
+  analyticsReports: 'analytics:reports',
+  analyticsReport: 'analytics:report',
+  analyticsExportPdf: 'analytics:export-pdf',
   dashboardStatus: 'dashboard:status',
   dashboardSync: 'dashboard:sync',
   dashboardLogins: 'dashboard:logins',

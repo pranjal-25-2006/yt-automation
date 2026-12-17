@@ -42,6 +42,8 @@ import { createManualProvider } from './posting/manual'
 import { createBufferProvider } from './posting/buffer'
 import { createZernioProvider } from './posting/zernio'
 import { createMetaProvider } from './posting/meta'
+import { createAnalyticsRepo } from './db/repos/analytics'
+import { createAnalyticsService } from './services/analytics'
 
 const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
 
@@ -265,6 +267,22 @@ app.whenReady().then(async () => {
     logger
   })
   const dashboardTimer = setInterval(() => void dashboard.tick(), 2 * 60_000)
+  // ---- analytics and reports (Phase 8) ----
+  const analytics = createAnalyticsService({
+    analytics: createAnalyticsRepo(db),
+    clients,
+    scripts,
+    styles: stylesRepo,
+    metrics: (postId) => posting.metrics(postId),
+    claude,
+    printPdf: (html, fileName) => printReportPdf(html, fileName),
+    transaction: (fn) => db.transaction(fn)(),
+    logger
+  })
+  // Each published post is asked about at most once a day; the first pass runs a minute after start.
+  const analyticsTick = () => void analytics.tick().catch((err) => logger.error('analytics tick', err))
+  const analyticsFirst = setTimeout(analyticsTick, 60_000)
+  const analyticsTimer = setInterval(analyticsTick, 60 * 60_000)
   jobs.register('pipeline', async (p) => {
     const { runId } = z.object({ runId: z.string().uuid() }).parse(p)
     queuedRuns.delete(runId)
@@ -334,7 +352,8 @@ app.whenReady().then(async () => {
     runs,
     styles,
     week,
-    dashboard
+    dashboard,
+    analytics
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {
@@ -363,6 +382,8 @@ app.whenReady().then(async () => {
     clearInterval(postingTimer)
     clearInterval(runsTimer)
     clearInterval(dashboardTimer)
+    clearTimeout(analyticsFirst)
+    clearInterval(analyticsTimer)
     jobs.stop()
     void mediaServer?.then((m) => m.close())
     db.close()
@@ -371,6 +392,41 @@ app.whenReady().then(async () => {
     if (BrowserWindow.getAllWindows().length === 0) win = createWindow()
   })
 })
+
+/**
+ * Prints the read-only report page to PDF in a hidden window with scripts off, then asks where to
+ * save it. Returns the saved path, or null when the user cancels.
+ */
+async function printReportPdf(html: string, fileName: string): Promise<string | null> {
+  const pdfWin = new BrowserWindow({
+    show: false,
+    webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false }
+  })
+  pdfWin.webContents.on('will-navigate', (e) => e.preventDefault())
+  pdfWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  try {
+    await pdfWin.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html, 'utf8').toString('base64')}`)
+    const pdf = await pdfWin.webContents.printToPDF({ pageSize: 'A4', printBackground: true })
+    // Test hook: YTA_SAVE_PDF_DIR saves without the dialog.
+    let target: string | undefined
+    if (process.env.YTA_SAVE_PDF_DIR) target = join(process.env.YTA_SAVE_PDF_DIR, fileName)
+    else {
+      const r = await dialog.showSaveDialog(win!, {
+        title: 'Save client report',
+        defaultPath: join(app.getPath('documents'), fileName),
+        filters: [{ name: 'PDF', extensions: ['pdf'] }]
+      })
+      if (r.canceled || !r.filePath) return null
+      target = r.filePath
+    }
+    const { writeFile } = await import('node:fs/promises')
+    await writeFile(target, pdf)
+    shell.showItemInFolder(target)
+    return target
+  } finally {
+    pdfWin.destroy()
+  }
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

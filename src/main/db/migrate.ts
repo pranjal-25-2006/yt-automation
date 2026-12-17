@@ -6,6 +6,7 @@ import m0004 from './migrations/0004_video.sql?raw'
 import m0005 from './migrations/0005_research.sql?raw'
 import m0006 from './migrations/0006_posting.sql?raw'
 import m0007 from './migrations/0007_pipeline.sql?raw'
+import m0008 from './migrations/0008_analytics.sql?raw'
 
 export interface Migration {
   version: number
@@ -21,7 +22,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 4, name: '0004_video', sql: m0004 },
   { version: 5, name: '0005_research', sql: m0005 },
   { version: 6, name: '0006_posting', sql: m0006 },
-  { version: 7, name: '0007_pipeline', sql: m0007 }
+  { version: 7, name: '0007_pipeline', sql: m0007 },
+  { version: 8, name: '0008_analytics', sql: m0008 }
 ]
 
 /**

@@ -151,6 +151,17 @@ const api: RendererApi = {
     approveScripts: (input) => call(CHANNELS.weekApproveScripts, input),
     approveWeek: (input) => call(CHANNELS.weekApproveWeek, input)
   },
+  analytics: {
+    overview: (input) => call(CHANNELS.analyticsOverview, input),
+    refresh: (clientId) => call(CHANNELS.analyticsRefresh, clientId),
+    saveManual: (input) => call(CHANNELS.analyticsSaveManual, input),
+    postSnapshots: (postId) => call(CHANNELS.analyticsPostSnapshots, postId),
+    stats: (clientId, month) => call(CHANNELS.analyticsStats, clientId, month),
+    writeMonthly: (input) => call(CHANNELS.analyticsWriteMonthly, input),
+    reports: (clientId) => call(CHANNELS.analyticsReports, clientId),
+    report: (clientId, month) => call(CHANNELS.analyticsReport, clientId, month),
+    exportPdf: (clientId, month) => call(CHANNELS.analyticsExportPdf, clientId, month)
+  },
   dashboard: {
     status: () => call(CHANNELS.dashboardStatus),
     sync: () => call(CHANNELS.dashboardSync),

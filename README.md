@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 7 (this version): runs on your own Claude plan through Claude Code, a pipeline and style per client, weekly batch approval, and a client dashboard on Vercel, on top of Phase 6.**
+Built in phases. **Phase 8 (this version): post numbers, an analytics tab per client, a monthly "What worked" summary and a client report PDF, on top of Phase 7.**
 
 ## Run it
 
@@ -222,7 +222,7 @@ and a `library_ads` table. It upgrades a Phase 4 database in place; older plain 
 - **Meta:** no documented way to schedule a Reel ahead through the publishing API. The app must be
   open at the time. Needed permissions on the client's app: `instagram_basic`,
   `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`. Limits:
-  100 Instagram posts and 30 Page Reels per 24 hours. Post numbers come with Phase 7.
+  100 Instagram posts and 30 Page Reels per 24 hours. Post numbers: see Phase 8.
 - **Buffer:** the reference does not list the fields for deleting a post or the post status values, so
   the app does not delete Buffer posts: delete it in Buffer, then confirm "Cancel" here. Keys made before
   3 Dec 2026 lack the upload scopes; make a new key. One upload is capped at 100 MB in the app. Metrics
@@ -280,6 +280,37 @@ upgrades a Phase 5 database in place.
 
 Database migration `0007_pipeline` adds pipeline runs and items, client styles, dashboard logins,
 client briefs, client decisions and dashboard uploads.
+
+## Phase 8: what works (analytics and reports)
+
+- **Post numbers.** Once a day the app asks each published post's provider for its lifetime numbers
+  (views, reach, likes, comments, saves, shares, profile visits, follows), with the client's own
+  connection. Only posts from the last 90 days are checked, at most 30 per pass, and the first pass
+  runs a minute after the app opens. "Refresh numbers" on the Analytics tab checks that client's posts
+  again now. Each day's numbers are kept as a snapshot, so trends survive a provider forgetting old posts.
+  - **Meta:** Instagram needs `instagram_manage_insights`; Facebook Page Reels need `read_insights` and
+    `pages_manage_engagement` on the client's app. Meta can take up to 48 hours to show numbers; until
+    then the post shows that message instead of an error.
+  - **Buffer:** a personal key, numbers about a day after posting. **Zernio:** its post numbers endpoint.
+  - **Typed in by hand.** Posts made by manual export, or numbers a provider doesn't give, can be typed
+    in with "Enter numbers". Empty boxes keep what was saved before; a provider never wipes a typed value.
+- **Analytics tab (per client).** 7, 30 or 90 days: totals with the change against the period before,
+  views gained per day, top 5 posts, and every post in the range with its last check and any problem.
+- **Best times to post.** From the client's own posts only, in India time, by average views per post.
+  It needs at least 6 posts with numbers, and a day or hour slot counts only with 2 or more posts.
+  Until then it says how many more posts it needs.
+- **Monthly "What worked" summary.** Pick a month and press "Write summary with Claude" (Standard tier,
+  on your Claude plan or API key, with the same budget check as scripts). Claude reads that month's
+  saved numbers, each post's day and hour and its approved hook and caption, and writes a headline,
+  the top 3 posts and why, the weakest posts and what to change, and 5 ideas for next month. It is told
+  not to invent numbers or promise results. The summary is saved with the client, and that month's cards
+  move from Published to Reported. Prompt: `prompts/monthly-report.md`.
+- **Client report PDF.** "Export PDF" saves a read-only A4 report: totals with the change against last
+  month, the summary if one was written, and every post's numbers. The page is built with no scripts and
+  no outside links, and printed in a hidden window that cannot load anything else.
+
+Database migration `0008_analytics` adds a source to snapshots, last check and problem to posts, and the
+`monthly_reports` table. It upgrades a Phase 7 database in place.
 
 ## Data folder
 
@@ -369,6 +400,16 @@ tests/         Vitest unit tests
   approved a script, asked changes on another, approved the video and sent a brief; after a sync the
   cards moved, the video showed "Client approved" on This week, and the brief waited for "Run with my
   Claude".
+- Phase 8 tests (fake providers, fake Claude Code): Meta and Buffer number names mapped to one set,
+  Meta's Instagram retry without views and Facebook's Page token and reaction sum, daily snapshots that
+  merge and keep typed values, the refresh rules (recent posts skipped, problems recorded, forced
+  refresh), totals and change, best-time thresholds, the monthly summary (only that month's posts,
+  made-up post ids dropped, cards moved to Reported, no summary without numbers) and the report page's
+  escaping. 212 tests pass in the app (1 skipped).
+- Phase 8 in the real app (headless Linux) with 14 seeded posts for one client: the Analytics tab at 30
+  days, top posts and best times, typed-in numbers clearing a Meta 48 hour message, and the November
+  PDF saved and opened. The summary was not written for real (no signed-in Claude on the build machine).
+- Not yet run: real Meta, Buffer or Zernio numbers (needs the client's keys; tested with fake APIs).
 - Not yet run: a real `claude -p` call on your plan, the dashboard on Vercel, or a Vercel Blob upload.
 - Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
 - Not yet run: a real Ad Library search (needs your Meta token; tested with a fake API).
@@ -379,5 +420,5 @@ tests/         Vitest unit tests
 
 ## Coming next
 
-8 analytics and reports · 9 custom animation mode · 10 installers and auto-update.
+9 custom animation mode · 10 installers and auto-update.
 A client's own API key for briefs that run without you pressing Run is not built yet.

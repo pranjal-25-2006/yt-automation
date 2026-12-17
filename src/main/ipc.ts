@@ -30,6 +30,7 @@ import { registerSecret, type Logger } from './logger'
 import type { PostingService } from './services/posting'
 import type { PipelineService } from './services/pipeline'
 import type { StyleService } from './services/styles'
+import type { AnalyticsService } from './services/analytics'
 import type { WeekService } from './services/week'
 import type { DashboardService } from './services/dashboard'
 
@@ -75,6 +76,8 @@ export interface IpcDeps {
   week?: WeekService
   /** Phase 7 client dashboard sync. Missing in tests that don't need it. */
   dashboard?: DashboardService
+  /** Phase 8 analytics and monthly reports. Missing in tests that don't need them. */
+  analytics?: AnalyticsService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -100,6 +103,10 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
   const runs = () => {
     if (!d.runs) throw new Error('Pipeline runs are not available in this build.')
     return d.runs
+  }
+  const analytics = () => {
+    if (!d.analytics) throw new Error('Analytics is not available in this build.')
+    return d.analytics
   }
   const styles = () => {
     if (!d.styles) throw new Error('Client styles are not available in this build.')
@@ -359,6 +366,18 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.weekOverview]: (cid) => week().overview(id.parse(cid)),
     [CHANNELS.weekApproveScripts]: (input) => week().approveScripts(input as never),
     [CHANNELS.weekApproveWeek]: (input) => week().approveWeek(input as never),
+    [CHANNELS.analyticsOverview]: (input) => analytics().overview(input as never),
+    [CHANNELS.analyticsRefresh]: (cid) => analytics().refresh(id.parse(cid)),
+    [CHANNELS.analyticsSaveManual]: (input) => analytics().saveManual(input as never),
+    [CHANNELS.analyticsPostSnapshots]: (pid) => analytics().postSnapshots(id.parse(pid)),
+    [CHANNELS.analyticsStats]: (cid, month) => analytics().stats(id.parse(cid), z.string().parse(month)),
+    [CHANNELS.analyticsWriteMonthly]: async (input) => {
+      const r = await analytics().writeMonthly(input as never)
+      return { data: { report: r.report, moved: r.moved }, meta: r.meta }
+    },
+    [CHANNELS.analyticsReports]: (cid) => analytics().reports(id.parse(cid)),
+    [CHANNELS.analyticsReport]: (cid, month) => analytics().report(id.parse(cid), z.string().parse(month)),
+    [CHANNELS.analyticsExportPdf]: (cid, month) => analytics().exportPdf(id.parse(cid), z.string().parse(month)),
     [CHANNELS.dashboardStatus]: () => dash().status(),
     [CHANNELS.dashboardSync]: () => dash().sync(),
     [CHANNELS.dashboardLogins]: (cid) => dash().logins(id.parse(cid)),

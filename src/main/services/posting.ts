@@ -422,7 +422,7 @@ export function createPostingService(d: PostingServiceDeps) {
       const { cred } = credFor(account)
       const r = await d.providers[post.provider].getPostMetrics(cred, { providerPostId: post.providerPostId, channelId: account.channelId, platform: account.platform })
       if (!r) {
-        const why = post.provider === 'meta' ? 'Meta numbers come with the analytics step (Phase 7).' : `${PROVIDER_LABELS[post.provider]} has no numbers for this post yet. They usually show a day after posting.`
+        const why = post.provider === 'meta' ? 'Meta has no numbers for this Reel yet. They can take up to 48 hours.' : `${PROVIDER_LABELS[post.provider]} has no numbers for this post yet. They usually show a day after posting.`
         return { available: false, message: why, metrics: [], updatedAt: null }
       }
       return { available: true, message: '', metrics: r.metrics, updatedAt: r.updatedAt }

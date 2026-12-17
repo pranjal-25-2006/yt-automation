@@ -21,6 +21,7 @@ export const TIER_FOR = {
   research: 'standard',
   ideas: 'standard',
   style: 'standard',
+  report: 'standard',
   animation: 'strong'
 } as const satisfies Record<string, Tier>
 

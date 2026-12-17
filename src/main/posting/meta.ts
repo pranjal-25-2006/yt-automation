@@ -14,7 +14,13 @@ import { PostingError, type PostingProvider, type ProviderCredential } from './t
  *   upload_phase=finish with video_state=PUBLISHED (pages_manage_posts)
  * Not available: Meta documents no way to hold a Reel for a later time through these calls, so
  * schedulesAhead is false and the app publishes at the time itself, while it is open.
- * Metrics come with Phase 7 (analytics); getPostMetrics returns nothing yet.
+ * Metrics (Phase 8), checked December 2026:
+ * - Instagram Reels: GET /{v}/{media-id}/insights?metric=views,reach,likes,comments,saved,shares
+ *   (instagram_manage_insights). Lifetime values; data can lag up to 48 hours. follows and
+ *   profile_visits are not offered for Reels.
+ * - Facebook Page Reels: GET /{v}/{video-id}/video_insights with blue_reels_play_count,
+ *   post_impressions_unique, post_video_likes_by_reaction_type, post_video_social_actions,
+ *   post_video_followers (read_insights, Page token).
  */
 const GRAPH = 'https://graph.facebook.com'
 const RUPLOAD = 'https://rupload.facebook.com'
@@ -181,7 +187,43 @@ export function createMetaProvider(o: MetaOptions): PostingProvider {
       return { status: 'published', providerStatus: 'published', publishedUrl: null, publishedAt: null, error: null }
     },
 
-    async getPostMetrics() {
+    async getPostMetrics(cred, ref) {
+      type Insight = { name?: string; values?: Array<{ value?: unknown }> }
+      const read = (rows: Insight[] | undefined) =>
+        (rows ?? []).map((r) => ({ name: r.name ?? '', value: r.values?.[r.values.length - 1]?.value })).filter((r) => r.name)
+      if (ref.platform === 'instagram') {
+        let body: { data?: Insight[] }
+        try {
+          body = await get(`${ref.providerPostId}/insights`, cred.token, 'read the Reel numbers', { metric: 'views,reach,likes,comments,saved,shares' })
+        } catch (e) {
+          // views is marked "in development" by Meta; ask again without it rather than lose the rest.
+          if (!(e instanceof PostingError) || e.reconnect) throw e
+          body = await get(`${ref.providerPostId}/insights`, cred.token, 'read the Reel numbers', { metric: 'reach,likes,comments,saved,shares' })
+        }
+        const metrics = read(body.data)
+          .filter((r): r is { name: string; value: number } => typeof r.value === 'number')
+          .map((r) => ({ name: r.name, value: r.value }))
+        return metrics.length ? { metrics, updatedAt: null } : null
+      }
+      if (ref.platform === 'facebook') {
+        const token = await pageToken(cred, ref.channelId)
+        const body = await get<{ data?: Insight[] }>(`${ref.providerPostId}/video_insights`, token, 'read the Page Reel numbers', {
+          metric: 'blue_reels_play_count,post_impressions_unique,post_video_likes_by_reaction_type,post_video_social_actions,post_video_followers'
+        })
+        const sum = (v: unknown) => (v && typeof v === 'object' ? Object.values(v as Record<string, unknown>).reduce<number>((a, x) => a + (typeof x === 'number' ? x : 0), 0) : 0)
+        const metrics: Array<{ name: string; value: number }> = []
+        for (const r of read(body.data)) {
+          if (r.name === 'post_video_likes_by_reaction_type') metrics.push({ name: 'likes', value: sum(r.value) })
+          else if (r.name === 'post_video_social_actions' && r.value && typeof r.value === 'object') {
+            for (const [k, x] of Object.entries(r.value as Record<string, unknown>)) {
+              if (typeof x !== 'number') continue
+              if (/share/i.test(k)) metrics.push({ name: 'shares', value: x })
+              else if (/comment/i.test(k)) metrics.push({ name: 'comments', value: x })
+            }
+          } else if (typeof r.value === 'number') metrics.push({ name: r.name, value: r.value })
+        }
+        return metrics.length ? { metrics, updatedAt: null } : null
+      }
       return null
     }
   }
