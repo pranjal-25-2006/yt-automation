@@ -12,6 +12,7 @@ import { createTasksRepo } from './db/repos/tasks'
 import { createScriptsRepo } from './db/repos/scripts'
 import { createUsageRepo } from './db/repos/usage'
 import { createClaudeService } from './ai/claude'
+import { createClaudeCode } from './ai/claude-code'
 import { createScriptService } from './services/scripts'
 import { createHandlers } from './ipc'
 import { createJobQueue } from './jobs/queue'
@@ -93,7 +94,9 @@ app.whenReady().then(async () => {
   const briefs = createBriefsRepo(db)
   const scripts = createScriptsRepo(db)
   const usage = createUsageRepo(db)
+  const claudeCode = createClaudeCode()
   const claude = createClaudeService({
+    claudeCode,
     usage,
     clients,
     settings,
@@ -190,6 +193,7 @@ app.whenReady().then(async () => {
     logger,
     info: () => ({ version: app.getVersion(), platform: process.platform, dataDir: paths.root }),
     testKey: (k) => testAnthropicKey(k),
+    planStatus: () => claudeCode.status(),
     briefs,
     refs,
     competitors,

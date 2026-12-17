@@ -47,6 +47,8 @@ const settingsFields = {
   onboardingDone: z.boolean(),
   /** Name recorded on approvals. */
   approverName: z.string().trim().max(80),
+  /** Which way the app reaches Claude: an API key, or Claude Code on this laptop with the user's own plan. */
+  aiBackend: z.enum(['api', 'claudeCode']),
   /** Model per tier. See shared/ai.ts. */
   aiModels: modelsSchema,
   /** USD per million tokens, per model. */
@@ -63,6 +65,7 @@ export const settingsSchema = z.object({
   onboardingStep: settingsFields.onboardingStep.default(0),
   onboardingDone: settingsFields.onboardingDone.default(false),
   approverName: settingsFields.approverName.default(''),
+  aiBackend: settingsFields.aiBackend.default('api'),
   aiModels: settingsFields.aiModels.default(() => ({ ...DEFAULT_MODELS })),
   aiPrices: settingsFields.aiPrices.default(() => structuredClone(DEFAULT_PRICES)),
   metaGraphVersion: settingsFields.metaGraphVersion.default(DEFAULT_META_GRAPH_VERSION),

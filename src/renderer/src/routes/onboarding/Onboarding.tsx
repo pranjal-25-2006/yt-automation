@@ -7,7 +7,7 @@ import { StepPosting } from './StepPosting'
 import { VideoEngine } from '../../components/VideoEngine'
 
 const STEPS = [
-  { title: 'Anthropic API key', ready: true },
+  { title: 'Connect Claude', ready: true },
   { title: 'First client', ready: true },
   { title: 'Posting provider', ready: true },
   { title: 'Meta analytics', ready: false },
@@ -17,6 +17,7 @@ const STEPS = [
 export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (s: Settings) => void }) {
   const [step, setStep] = useState(settings.onboardingStep >= 4 ? 4 : Math.min(settings.onboardingStep, 2))
   const [hasKey, setHasKey] = useState(false)
+  const [current, setCurrent] = useState(settings)
 
   useEffect(() => {
     unwrap(api.secrets.has('anthropic_api_key')).then(setHasKey).catch(() => undefined)
@@ -43,7 +44,7 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
       </header>
       <ol className="stepper">
         {STEPS.map((s, i) => {
-          const skipped = i === 0 && i < step && !hasKey
+          const skipped = i === 0 && i < step && !hasKey && current.aiBackend !== 'claudeCode'
           const cls = i === step ? 'current' : i < step && s.ready ? (skipped ? 'later' : 'done') : s.ready ? '' : 'later'
           return (
             <li key={s.title} className={cls}>
@@ -56,7 +57,7 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
         })}
       </ol>
       <section className="card onboarding-card">
-        {step === 0 && <StepApiKey onNext={() => go(1)} />}
+        {step === 0 && <StepApiKey settings={current} onSettings={setCurrent} onNext={() => go(1)} />}
         {step === 1 && <StepFirstClient onBack={() => go(0)} onNext={() => go(2)} />}
         {step === 2 && <StepPosting onBack={() => go(1)} onNext={() => go(4)} />}
         {step === 4 && (

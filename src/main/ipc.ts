@@ -1,5 +1,5 @@
 import { z, ZodError } from 'zod'
-import { CHANNELS, type AppInfo, type KeyTestResult, type Result } from '@shared/ipc'
+import { CHANNELS, type AppInfo, type ClaudePlanStatus, type KeyTestResult, type Result } from '@shared/ipc'
 import { anthropicKeySchema, clientInputSchema, secretNameSchema, settingsPatchSchema } from '@shared/schemas'
 import {
   approveSchema, briefInputSchema, calendarQuerySchema, competitorInputSchema, contentInputSchema, moveSchema,
@@ -36,6 +36,8 @@ export interface IpcDeps {
   logger: Logger
   info: () => Omit<AppInfo, 'keychainAvailable'>
   testKey: (key: string) => Promise<KeyTestResult>
+  /** Claude Code status on this laptop. Missing in tests that don't need it. */
+  planStatus?: () => Promise<ClaudePlanStatus>
   briefs: BriefsRepo
   refs: RefsRepo
   competitors: CompetitorsRepo
@@ -111,6 +113,11 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
       const r = await d.testKey(k)
       d.logger.info('anthropic key test', r.valid ? 'valid' : 'invalid')
       return r
+    },
+
+    [CHANNELS.anthropicPlanStatus]: async () => {
+      if (!d.planStatus) throw new Error('Claude Code check is not available')
+      return d.planStatus()
     },
 
     [CHANNELS.clientsList]: () => d.clients.list(),

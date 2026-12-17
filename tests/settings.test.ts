@@ -7,6 +7,7 @@ describe('settings repo', () => {
   it('returns defaults on a fresh database', () => {
     expect(createSettingsRepo(memDb()).get()).toEqual({
       inrPerUsd: 85,
+      aiBackend: 'api',
       approverName: '',
       defaultAspect: '9:16',
       defaultLanguage: 'en',

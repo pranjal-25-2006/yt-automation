@@ -11,6 +11,7 @@ import { createScriptsRepo } from '../src/main/db/repos/scripts'
 import { createSettingsRepo } from '../src/main/db/repos/settings'
 import { createUsageRepo } from '../src/main/db/repos/usage'
 import { createClaudeService } from '../src/main/ai/claude'
+import type { ClaudeCode } from '../src/main/ai/claude-code'
 import { createScriptService } from '../src/main/services/scripts'
 import { createLogger } from '../src/main/logger'
 import { createMediaRepo } from '../src/main/db/repos/media'
@@ -52,7 +53,7 @@ export function repos(db: Database.Database) {
 /** Claude + script service wired to a fake fetch. No request leaves the machine. */
 export function aiStack(
   db: Database.Database,
-  opts: { fetch?: typeof fetch; key?: string | null; now?: () => Date; metaFetch?: typeof fetch; metaToken?: string | null; mediaDir?: string } = {}
+  opts: { fetch?: typeof fetch; key?: string | null; now?: () => Date; metaFetch?: typeof fetch; metaToken?: string | null; mediaDir?: string; claudeCode?: ClaudeCode } = {}
 ) {
   const r = repos(db)
   const claude = createClaudeService({
@@ -62,7 +63,8 @@ export function aiStack(
     getKey: () => (opts.key === undefined ? 'sk-ant-test-key-000000' : opts.key),
     logger: createLogger(),
     fetch: opts.fetch ?? (async () => { throw new Error('network disabled in tests') }),
-    now: opts.now
+    now: opts.now,
+    claudeCode: opts.claudeCode
   })
   const scriptService = createScriptService({ claude, scripts: r.scripts, content: r.content, clients: r.clients, briefs: r.briefs, research: r.research })
   const researchService = createResearchService({

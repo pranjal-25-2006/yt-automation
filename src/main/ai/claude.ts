@@ -15,6 +15,7 @@ import type { SettingsRepo } from '../db/repos/settings'
 import { monthOf, type UsageRepo } from '../db/repos/usage'
 import type { Logger } from '../logger'
 import { PROMPTS, type PromptName } from './prompts'
+import { ClaudeCodeError, PlanLimitError, type ClaudeCode } from './claude-code'
 
 export interface ClaudeDeps {
   usage: UsageRepo
@@ -26,6 +27,8 @@ export interface ClaudeDeps {
   /** Replaced in tests so no request leaves the machine. */
   fetch?: typeof fetch
   now?: () => Date
+  /** Claude Code on this laptop, used when Settings picks the user's own Claude plan. */
+  claudeCode?: ClaudeCode
 }
 
 export interface RunInput<T> {
@@ -74,7 +77,8 @@ export class AiError extends Error {}
 const MAX_TOKENS = 16_000
 
 function friendly(err: unknown, model: string): Error {
-  if (err instanceof AiError) return err
+  if (err instanceof AiError || err instanceof PlanLimitError) return err
+  if (err instanceof ClaudeCodeError) return new AiError(err.message)
   if (err instanceof AuthenticationError) return new AiError('Anthropic rejected the saved API key. Check it in Settings.')
   if (err instanceof PermissionDeniedError) return new AiError('This API key is not allowed to use that model. Check the key in the Anthropic Console.')
   if (err instanceof NotFoundError) return new AiError(`Anthropic does not know the model "${model}". Change it in Settings > Models and prices.`)
@@ -101,22 +105,27 @@ export function createClaudeService(d: ClaudeDeps) {
     const settings = d.settings.get()
     const model = settings.aiModels[input.tier]
     const price = settings.aiPrices[model]
-    if (!price) throw new AiError(`No price is set for ${model}. Add it in Settings > Models and prices so costs can be tracked.`)
+    const viaPlan = settings.aiBackend === 'claudeCode'
+    if (!price && !viaPlan) throw new AiError(`No price is set for ${model}. Add it in Settings > Models and prices so costs can be tracked.`)
 
     const client = d.clients.get(input.clientId)
     if (!client) throw new AiError('Client not found')
     const month = monthOf(now())
     const before = d.usage.budget(input.clientId, month)
-    if (before.level === 'blocked' && !input.override) {
+    if (before.level === 'blocked' && !input.override && !viaPlan) {
       throw new AiError(
         `${BUDGET_BLOCKED} ${client.name} has used ₹${before.spentInr.toFixed(0)} of its ₹${before.budgetInr} AI budget this month.`
       )
     }
 
-    const key = d.getKey()
-    if (!key) throw new AiError('Add your Anthropic API key in Settings first.')
-
-    const api = new Anthropic({ apiKey: key, maxRetries: 2, timeout: 120_000, ...(d.fetch ? { fetch: d.fetch } : {}) })
+    let api: Anthropic | null = null
+    if (viaPlan) {
+      if (!d.claudeCode) throw new AiError('Claude Code is not available in this build.')
+    } else {
+      const key = d.getKey()
+      if (!key) throw new AiError('Add your Anthropic API key in Settings first, or switch to your Claude plan.')
+      api = new Anthropic({ apiKey: key, maxRetries: 2, timeout: 120_000, ...(d.fetch ? { fetch: d.fetch } : {}) })
+    }
     const prompt = PROMPTS[input.promptName]
     const system = [
       { type: 'text' as const, text: PROMPTS['brand-voice'].text },
@@ -128,10 +137,51 @@ export function createClaudeService(d: ClaudeDeps) {
     let totalInr = 0
     let calls = 0
 
+    /** One run through Claude Code with the user's plan. Logged with no ₹ cost: the plan is not billed per call. */
+    async function callPlan(userText: string): Promise<string> {
+      let res
+      try {
+        res = await d.claudeCode!.ask({
+          model,
+          effort: TIER_EFFORT[input.tier],
+          system: system.map((b) => b.text).join('\n\n'),
+          user: userText,
+          jsonSchema: input.jsonSchema,
+          files: (input.attachments ?? []).map((a, i) => ({
+            name: `file-${i + 1}${a.type === 'pdf' ? '.pdf' : '.' + a.mediaType.split('/')[1].replace('jpeg', 'jpg')}`,
+            data: Buffer.from(a.data, 'base64')
+          }))
+        })
+      } catch (err) {
+        throw friendly(err, model)
+      }
+      calls++
+      d.usage.log(
+        {
+          clientId: input.clientId,
+          contentItemId: input.contentItemId ?? null,
+          step: input.step,
+          model: `plan:${res.model}`,
+          inputTokens: res.usage.input,
+          outputTokens: res.usage.output,
+          cacheReadTokens: res.usage.cacheRead,
+          cacheWriteTokens: res.usage.cacheWrite,
+          costUsd: 0,
+          inrRate: settings.inrPerUsd,
+          budgetOverride: false
+        },
+        now()
+      )
+      d.logger.info('claude plan call', input.step, res.model, `in=${res.usage.input} out=${res.usage.output}`)
+      if (!res.text.trim()) throw new AiError('Claude returned an empty answer. Try again.')
+      return res.text
+    }
+
     async function call(userText: string): Promise<string> {
+      if (viaPlan) return callPlan(userText)
       let msg
       try {
-        msg = await api.beta.messages.create({
+        msg = await api!.beta.messages.create({
           model,
           max_tokens: input.maxTokens ?? MAX_TOKENS,
           system,
@@ -152,7 +202,7 @@ export function createClaudeService(d: ClaudeDeps) {
       calls++
       // Price by the model that actually answered (a fallback may have stepped in).
       const answered = msg.model
-      const p = settings.aiPrices[answered] ?? price
+      const p = settings.aiPrices[answered] ?? price!
       const u = msg.usage
       const tokens = {
         input: u.input_tokens ?? 0,
@@ -224,7 +274,7 @@ export function createClaudeService(d: ClaudeDeps) {
 
     const after = d.usage.budget(input.clientId, month)
     const meta: AiMeta = { costInr: Math.round(totalInr * 100) / 100, calls }
-    if (after.level === 'warn' || after.level === 'blocked') {
+    if (!viaPlan && (after.level === 'warn' || after.level === 'blocked')) {
       meta.budgetWarning = `${client.name} has used ${Math.round((after.ratio ?? 0) * 100)}% of its ₹${after.budgetInr} AI budget this month.`
     }
     return { data, meta }

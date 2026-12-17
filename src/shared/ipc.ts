@@ -41,6 +41,16 @@ export interface KeyTestResult {
   message: string
 }
 
+/** Whether Claude Code is installed on this laptop and signed in with a Claude plan. */
+export interface ClaudePlanStatus {
+  installed: boolean
+  loggedIn: boolean
+  authMethod: string | null
+  usesPlan: boolean
+  version: string | null
+  message: string
+}
+
 export interface AppInfo {
   version: string
   platform: string
@@ -63,6 +73,8 @@ export interface RendererApi {
   anthropic: {
     /** Tests a key without saving it, or the saved key when none is given. */
     testKey(key?: string): Promise<Result<KeyTestResult>>
+    /** Checks Claude Code on this laptop. Runs `claude auth status`; sends nothing to Claude. */
+    planStatus(): Promise<Result<ClaudePlanStatus>>
   }
   clients: {
     list(): Promise<Result<Client[]>>
@@ -217,6 +229,7 @@ export const CHANNELS = {
   secretsSet: 'secrets:set',
   secretsRemove: 'secrets:remove',
   anthropicTest: 'anthropic:test',
+  anthropicPlanStatus: 'anthropic:plan-status',
   clientsList: 'clients:list',
   clientsCreate: 'clients:create',
   clientsUpdate: 'clients:update',

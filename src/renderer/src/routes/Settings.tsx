@@ -5,6 +5,7 @@ import { api, unwrap } from '../lib/api'
 import { ModelSettings } from '../components/ModelSettings'
 import { VideoEngine } from '../components/VideoEngine'
 import { MetaSettings } from '../components/MetaSettings'
+import { ClaudeBackend } from '../components/ClaudeBackend'
 
 export function SettingsPage({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null)
@@ -41,6 +42,11 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
     <div className="page">
       <h1>Settings</h1>
       {msg && <div className={`notice ${msg.kind}`}>{msg.text}</div>}
+
+      <section className="card stack">
+        <h2>How the app reaches Claude</h2>
+        <ClaudeBackend settings={settings} onChange={onChange} />
+      </section>
 
       <section className="card stack">
         <h2>Anthropic API key</h2>

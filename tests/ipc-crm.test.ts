@@ -106,7 +106,7 @@ describe('Scripts and costs IPC', () => {
     // No key saved in this setup, so nothing is sent anywhere.
     expect(await h[CHANNELS.scriptsGenerate]({ contentItemId: item.data.id, language: 'en', durationS: 30 })).toEqual({
       ok: false,
-      error: 'Add your Anthropic API key in Settings first.'
+      error: 'Add your Anthropic API key in Settings first, or switch to your Claude plan.'
     })
     expect(await h[CHANNELS.scriptsGenerate]({ contentItemId: item.data.id, language: 'fr', durationS: 30 })).toMatchObject({ ok: false })
     expect(await h[CHANNELS.scriptsList](item.data.id)).toEqual({ ok: true, data: [] })

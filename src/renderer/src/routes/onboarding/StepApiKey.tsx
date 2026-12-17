@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { AppInfo } from '@shared/ipc'
+import type { Settings } from '@shared/schemas'
 import { api, unwrap } from '../../lib/api'
+import { ClaudeBackend } from '../../components/ClaudeBackend'
 
-export function StepApiKey({ onNext }: { onNext: () => void }) {
+export function StepApiKey({ settings, onSettings, onNext }: { settings: Settings; onSettings: (s: Settings) => void; onNext: () => void }) {
+  const plan = settings.aiBackend === 'claudeCode'
   const [key, setKey] = useState('')
   const [saved, setSaved] = useState(false)
   const [info, setInfo] = useState<AppInfo | null>(null)
@@ -36,10 +39,22 @@ export function StepApiKey({ onNext }: { onNext: () => void }) {
 
   return (
     <div className="stack">
-      <h2>Connect your Anthropic account</h2>
+      <h2>Connect Claude</h2>
+      <p className="muted">Scripts and research run on Claude. Pick how the app reaches it. You can change this later in Settings.</p>
+      <ClaudeBackend settings={settings} onChange={onSettings} />
+      {plan && (
+        <div className="row">
+          <span className="grow" />
+          <button className="btn primary" onClick={onNext}>
+            Continue
+          </button>
+        </div>
+      )}
+      {!plan && (
+      <>
       <p className="muted">
-        Scripts and research run on your own Anthropic API key, so the AI cost goes on your account. Get a key from the
-        Anthropic Console under API keys. Testing it is free.
+        With a key, the AI cost goes on your Anthropic account. Get a key from the Anthropic Console under API keys.
+        Testing it is free.
       </p>
       {info && !info.keychainAvailable && (
         <div className="notice err">
@@ -74,6 +89,8 @@ export function StepApiKey({ onNext }: { onNext: () => void }) {
         </button>
       </div>
       <p className="tiny muted">The key is kept in the system keychain only. It is never written to the database, a file or the logs.</p>
+      </>
+      )}
     </div>
   )
 }

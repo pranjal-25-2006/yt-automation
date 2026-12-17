@@ -14,7 +14,7 @@ const api: RendererApi = {
     set: (name, value) => call(CHANNELS.secretsSet, name, value),
     remove: (name) => call(CHANNELS.secretsRemove, name)
   },
-  anthropic: { testKey: (key) => call(CHANNELS.anthropicTest, key) },
+  anthropic: { testKey: (key) => call(CHANNELS.anthropicTest, key), planStatus: () => call(CHANNELS.anthropicPlanStatus) },
   clients: {
     list: () => call(CHANNELS.clientsList),
     create: (input) => call(CHANNELS.clientsCreate, input),
