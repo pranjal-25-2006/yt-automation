@@ -10,7 +10,7 @@ import type {
   ConnectionInput, PostingAccount, PostingConnection, PostingContext, PostMetricsResult, PostRecord, SchedulePostInput
 } from './posting'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
-import type { PipelineRun, StartRunInput } from './runs'
+import type { ApproveScriptsInput, ApproveWeekInput, ClientStyle, LearnStyleInput, PipelineRun, StartRunInput, StyleInput, WeekOverview, WeekResult } from './runs'
 
 export interface CaptionTrackInfo {
   id: string
@@ -228,6 +228,21 @@ export interface RendererApi {
     resume(runId: string): Promise<Result<PipelineRun>>
     cancel(runId: string): Promise<Result<PipelineRun>>
   }
+  styles: {
+    get(clientId: string): Promise<Result<ClientStyle>>
+    update(clientId: string, input: StyleInput): Promise<Result<ClientStyle>>
+    /** Claude writes the client's style from its profile, references and approved scripts. */
+    learn(input: LearnStyleInput): Promise<Result<ClientStyle>>
+    /** Open posting slots of the next 7 days (IST). */
+    slots(clientId: string): Promise<Result<Array<{ date: string; time: string }>>>
+  }
+  week: {
+    /** Scripts and videos waiting for review, with next week's open slots. */
+    overview(clientId: string): Promise<Result<WeekOverview>>
+    approveScripts(input: ApproveScriptsInput): Promise<Result<Array<{ scriptId: string; ok: boolean; error: string | null }>>>
+    /** Approves each video and schedules it in its slot. Needs confirm: true from the dialog. */
+    approveWeek(input: ApproveWeekInput): Promise<Result<WeekResult[]>>
+  }
 }
 
 export const CHANNELS = {
@@ -335,5 +350,12 @@ export const CHANNELS = {
   runsList: 'runs:list',
   runsGet: 'runs:get',
   runsResume: 'runs:resume',
-  runsCancel: 'runs:cancel'
+  runsCancel: 'runs:cancel',
+  stylesGet: 'styles:get',
+  stylesUpdate: 'styles:update',
+  stylesLearn: 'styles:learn',
+  stylesSlots: 'styles:slots',
+  weekOverview: 'week:overview',
+  weekApproveScripts: 'week:approve-scripts',
+  weekApproveWeek: 'week:approve-week'
 } as const

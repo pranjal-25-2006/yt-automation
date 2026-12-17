@@ -32,6 +32,9 @@ import { createPostsRepo } from './db/repos/posts'
 import { createPostingService } from './services/posting'
 import { createPipelineService } from './services/pipeline'
 import { createPipelineRepo } from './db/repos/pipeline'
+import { createStylesRepo } from './db/repos/styles'
+import { createStyleService } from './services/styles'
+import { createWeekService } from './services/week'
 import { createManualProvider } from './posting/manual'
 import { createBufferProvider } from './posting/buffer'
 import { createZernioProvider } from './posting/zernio'
@@ -163,8 +166,9 @@ app.whenReady().then(async () => {
   videoService.recoverStuck()
 
   // ---- posting (Phase 6) ----
+  const posts = createPostsRepo(db)
   const posting = createPostingService({
-    posts: createPostsRepo(db),
+    posts,
     content,
     videos,
     scripts,
@@ -190,8 +194,10 @@ app.whenReady().then(async () => {
   }, 30_000)
   // ---- client pipelines (Phase 7) ----
   const queuedRuns = new Set<string>()
+  const pipelineRepo = createPipelineRepo(db)
+  const stylesRepo = createStylesRepo(db)
   const runs = createPipelineService({
-    pipeline: createPipelineRepo(db),
+    pipeline: pipelineRepo,
     clients,
     content,
     scripts,
@@ -206,6 +212,29 @@ app.whenReady().then(async () => {
       queuedRuns.add(runId)
       jobs.enqueue('pipeline', { runId })
     },
+    style: (clientId) => stylesRepo.get(clientId).summary || undefined,
+    logger
+  })
+  const styles = createStyleService({
+    styles: stylesRepo,
+    clients,
+    content,
+    scripts,
+    refs,
+    research,
+    pipeline: pipelineRepo,
+    posts,
+    claude,
+    startRun: (input) => runs.start(input),
+    logger
+  })
+  const week = createWeekService({
+    content,
+    scripts,
+    videos,
+    posting,
+    styles,
+    transaction: (fn) => db.transaction(fn)(),
     logger
   })
   jobs.register('pipeline', async (p) => {
@@ -219,6 +248,7 @@ app.whenReady().then(async () => {
   runs.recover()
   const runsTimer = setInterval(() => {
     try {
+      styles.autoTick()
       runs.tick()
     } catch (err) {
       logger.error('pipeline tick', err)
@@ -273,7 +303,9 @@ app.whenReady().then(async () => {
     research,
     researchService,
     posting,
-    runs
+    runs,
+    styles,
+    week
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {

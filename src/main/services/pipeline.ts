@@ -39,7 +39,7 @@ export interface PipelineServiceDeps {
   videoService: Pick<VideoService, 'create' | 'fill' | 'render'>
   /** Runs the run's work in the background. Tests run it inline. */
   enqueue: (runId: string) => void
-  /** The client's saved video style, as text for Claude. Added in the style profile step. */
+  /** The client's saved video style, as text for Claude. */
   style?: (clientId: string) => string | undefined
   logger: Logger
   now?: () => Date
@@ -167,7 +167,9 @@ export function createPipelineService(d: PipelineServiceDeps) {
 
   async function scriptFor(run: RunRecord, item: RunItemRecord): Promise<void> {
     const client = d.clients.get(run.clientId)!
-    const r = await d.scriptService.generate({ contentItemId: item.contentItemId, language: client.language, durationS: run.durationS })
+    const style = d.style?.(client.id)?.trim()
+    const direction = style ? `Follow the brand's video style:\n${style}`.slice(0, 1000) : undefined
+    const r = await d.scriptService.generate({ contentItemId: item.contentItemId, language: client.language, durationS: run.durationS, direction })
     d.scripts.sendForReview(r.data.id)
   }
 

@@ -264,3 +264,8 @@ button.link { background: none; border: 0; padding: 0; color: inherit; text-alig
 .run-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .run-items li { padding: 6px 0; border-top: 1px solid var(--line); }
 .tag.err { color: var(--err); border-color: rgba(255, 107, 107, 0.4); }
+.week-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.week-row:first-of-type { border-top: none; }
+.week-row input[type='checkbox'] { width: auto; flex: none; margin-top: 4px; }
+.week-video { width: 90px; height: 160px; flex: none; border-radius: 8px; background: var(--panel-2); object-fit: cover; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

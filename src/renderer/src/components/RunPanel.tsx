@@ -34,7 +34,15 @@ export function RunPanel({ clientId, onOpenBoard }: { clientId: string; onOpenBo
   useEffect(() => {
     load().catch((e: Error) => setError(e.message))
     unwrap(api.settings.get()).then((s) => setPlan(s.aiBackend === 'claudeCode'), () => setPlan(null))
-  }, [load])
+    // Start from the client's usual template and length.
+    unwrap(api.styles.get(clientId)).then(
+      (st) => {
+        if (st.defaultTemplate) setTemplate(st.defaultTemplate)
+        setDurationS(st.durationS)
+      },
+      () => undefined
+    )
+  }, [load, clientId])
 
   // Refresh while something is running, so steps show as they happen.
   const anyOpen = runs.some((r) => r.status === 'queued' || r.status === 'running')

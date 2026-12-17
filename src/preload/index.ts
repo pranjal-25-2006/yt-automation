@@ -139,6 +139,17 @@ const api: RendererApi = {
     get: (id) => call(CHANNELS.runsGet, id),
     resume: (id) => call(CHANNELS.runsResume, id),
     cancel: (id) => call(CHANNELS.runsCancel, id)
+  },
+  styles: {
+    get: (clientId) => call(CHANNELS.stylesGet, clientId),
+    update: (clientId, input) => call(CHANNELS.stylesUpdate, clientId, input),
+    learn: (input) => call(CHANNELS.stylesLearn, input),
+    slots: (clientId) => call(CHANNELS.stylesSlots, clientId)
+  },
+  week: {
+    overview: (clientId) => call(CHANNELS.weekOverview, clientId),
+    approveScripts: (input) => call(CHANNELS.weekApproveScripts, input),
+    approveWeek: (input) => call(CHANNELS.weekApproveWeek, input)
   }
 }
 

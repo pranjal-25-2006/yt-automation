@@ -29,6 +29,8 @@ import type { ResearchService } from './services/research'
 import { registerSecret, type Logger } from './logger'
 import type { PostingService } from './services/posting'
 import type { PipelineService } from './services/pipeline'
+import type { StyleService } from './services/styles'
+import type { WeekService } from './services/week'
 
 export interface IpcDeps {
   clients: ClientsRepo
@@ -66,6 +68,10 @@ export interface IpcDeps {
   posting: PostingService
   /** Phase 7 pipeline runs. Missing in tests that don't need them. */
   runs?: PipelineService
+  /** Phase 7 client styles and the weekly auto run. Missing in tests that don't need them. */
+  styles?: StyleService
+  /** Phase 7 weekly batch approval. Missing in tests that don't need it. */
+  week?: WeekService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -91,6 +97,14 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
   const runs = () => {
     if (!d.runs) throw new Error('Pipeline runs are not available in this build.')
     return d.runs
+  }
+  const styles = () => {
+    if (!d.styles) throw new Error('Client styles are not available in this build.')
+    return d.styles
+  }
+  const week = () => {
+    if (!d.week) throw new Error('Weekly approval is not available in this build.')
+    return d.week
   }
   const h: Record<string, Handler> = {
     [CHANNELS.appInfo]: () => ({ ...d.info(), keychainAvailable: (keychainOk ??= d.keychain.available()) }),
@@ -331,6 +345,13 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.runsGet]: (rid) => runs().get(id.parse(rid)),
     [CHANNELS.runsResume]: (rid) => runs().resume(id.parse(rid)),
     [CHANNELS.runsCancel]: (rid) => runs().cancel(id.parse(rid)),
+    [CHANNELS.stylesGet]: (cid) => styles().get(id.parse(cid)),
+    [CHANNELS.stylesUpdate]: (cid, input) => styles().update(id.parse(cid), input as never),
+    [CHANNELS.stylesLearn]: (input) => styles().learn(input as never),
+    [CHANNELS.stylesSlots]: (cid) => styles().slots(id.parse(cid)),
+    [CHANNELS.weekOverview]: (cid) => week().overview(id.parse(cid)),
+    [CHANNELS.weekApproveScripts]: (input) => week().approveScripts(input as never),
+    [CHANNELS.weekApproveWeek]: (input) => week().approveWeek(input as never),
 
     [CHANNELS.postingConnections]: (cid) => d.posting.connections(id.parse(cid)),
     [CHANNELS.postingConnect]: (input) => d.posting.connect(input),

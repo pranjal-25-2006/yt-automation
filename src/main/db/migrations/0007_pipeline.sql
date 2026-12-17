@@ -30,3 +30,22 @@ CREATE TABLE pipeline_items (
   PRIMARY KEY (run_id, content_item_id)
 );
 CREATE INDEX idx_pipeline_items_card ON pipeline_items(content_item_id);
+
+-- A client's saved video style ("training"), and the weekly auto run that plans next week's posts.
+-- The auto run only makes drafts: every script and video still waits for a person's approval,
+-- and posts are scheduled only from the weekly approval screen.
+CREATE TABLE client_styles (
+  client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+  summary TEXT NOT NULL DEFAULT '',
+  default_template TEXT,
+  duration_s INTEGER NOT NULL DEFAULT 30 CHECK (duration_s BETWEEN 10 AND 90),
+  post_days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,0]',
+  post_times TEXT NOT NULL DEFAULT '["19:00"]',
+  weekly_prompt TEXT NOT NULL DEFAULT '',
+  auto_on INTEGER NOT NULL DEFAULT 0 CHECK (auto_on IN (0, 1)),
+  plan_day INTEGER NOT NULL DEFAULT 5 CHECK (plan_day BETWEEN 0 AND 6),
+  plan_hour INTEGER NOT NULL DEFAULT 10 CHECK (plan_hour BETWEEN 0 AND 23),
+  destination TEXT,
+  trained_at TEXT,
+  updated_at TEXT NOT NULL
+);

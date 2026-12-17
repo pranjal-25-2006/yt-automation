@@ -8,10 +8,12 @@ import { TaskQuickAdd } from '../components/TaskQuickAdd'
 import { ResearchPanel } from '../components/ResearchPanel'
 import { PostingConnections } from '../components/PostingConnections'
 import { RunPanel } from '../components/RunPanel'
+import { StylePanel } from '../components/StylePanel'
+import { WeekPanel } from '../components/WeekPanel'
 import { api, unwrap } from '../lib/api'
 import { blank, dueTone, shortDate, splitList } from '../lib/format'
 
-const TABS = ['Run', 'Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Posting', 'Tasks'] as const
+const TABS = ['Run', 'This week', 'Style', 'Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Posting', 'Tasks'] as const
 type Tab = (typeof TABS)[number]
 const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
@@ -46,6 +48,8 @@ export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string
         ))}
       </div>
       {tab === 'Run' && <RunPanel clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
+      {tab === 'This week' && <WeekPanel clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
+      {tab === 'Style' && <StylePanel clientId={client.id} />}
       {tab === 'Overview' && <Overview client={client} onSaved={load} />}
       {tab === 'Briefs' && <Briefs clientId={client.id} />}
       {tab === 'References' && <References clientId={client.id} />}
