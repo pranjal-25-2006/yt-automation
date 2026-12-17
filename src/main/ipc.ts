@@ -18,6 +18,11 @@ import { monthOf, type UsageRepo } from './db/repos/usage'
 import type { ScriptService } from './services/scripts'
 import { chooseHookSchema, editScriptSchema, monthSchema, scriptApproveSchema, scriptChangesSchema } from '@shared/ai'
 import { isInside, removeStoredFile, storeRefFile } from './services/ref-files'
+import type { MediaRepo } from './db/repos/media'
+import type { VideosRepo } from './db/repos/videos'
+import type { VideoService } from './services/videos'
+import type { JobQueue } from './jobs/queue'
+import { aspectIdSchema, templateIdSchema, videoCreateSchema, videoFillSchema, videoUpdateSchema, WHISPER_MODELS } from '@shared/templates'
 import { KeychainUnavailableError, type Keychain } from './secrets/keychain'
 import { registerSecret, type Logger } from './logger'
 
@@ -43,6 +48,13 @@ export interface IpcDeps {
   scripts: ScriptsRepo
   scriptService: ScriptService
   usage: UsageRepo
+  media: MediaRepo
+  videos: VideosRepo
+  videoService: VideoService
+  jobs: Pick<JobQueue, 'get'>
+  /** Runs fn in one database transaction (nested calls become savepoints). */
+  transaction: <T>(fn: () => T) => T
+  showInFolder: (path: string) => void
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -159,11 +171,30 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.contentMove]: (input) => d.content.move(moveSchema.parse(input)),
     [CHANNELS.contentApprove]: (input) => {
       const a = approveSchema.parse(input)
-      const item = d.content.approve(a)
+      // The card's approval and the video version's approval are one step, so an approved card
+      // always points at the exact file that was reviewed.
+      const item = d.transaction(() => {
+        const video = d.videos.inReview(a.id)
+        if (!video && d.videos.list(a.id).length > 0) {
+          throw new Error('No video version is waiting for review on this card. Render one and send it for review first.')
+        }
+        const approved = d.content.approve(a)
+        if (video) d.videos.recordDecision(video.id, 'approved', a.approvedBy, a.comments)
+        return approved
+      })
       d.logger.info('content approved', item.id)
       return item
     },
-    [CHANNELS.contentRequestChanges]: (input) => d.content.requestChanges(requestChangesSchema.parse(input)),
+    [CHANNELS.contentRequestChanges]: (input) => {
+      const r = requestChangesSchema.parse(input)
+      return d.transaction(() => {
+        const video = d.videos.inReview(r.id)
+        const before = d.content.get(r.id)
+        const item = d.content.requestChanges(r)
+        if (video && before?.status === 'video_review') d.videos.recordDecision(video.id, 'changes_requested', r.approvedBy, r.comments)
+        return item
+      })
+    },
     [CHANNELS.contentApprovals]: (cid) => d.content.approvals(id.parse(cid)),
     [CHANNELS.contentRemove]: (cid) => (d.content.remove(id.parse(cid)), true as const),
 
@@ -204,7 +235,65 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.scriptsApprovals]: (sid) => d.scripts.approvals(id.parse(sid)),
 
     [CHANNELS.costsSummary]: (month) => d.usage.summary(monthSchema.parse(month)),
-    [CHANNELS.costsBudget]: (cid) => d.usage.budget(id.parse(cid), monthOf(new Date()))
+    [CHANNELS.costsBudget]: (cid) => d.usage.budget(id.parse(cid), monthOf(new Date())),
+
+    [CHANNELS.mediaList]: (cid) => d.media.list(id.parse(cid)),
+    [CHANNELS.mediaAddFiles]: async (cid, itemId) => {
+      const clientId = id.parse(cid)
+      const contentItemId = itemId === undefined || itemId === null ? null : id.parse(itemId)
+      const paths = await d.pickFiles()
+      if (!paths.length) return { added: [], skipped: [] }
+      return d.videoService.addFiles(clientId, paths, contentItemId)
+    },
+    [CHANNELS.mediaRemove]: (aid) => (d.videoService.removeFile(id.parse(aid)), true as const),
+    [CHANNELS.mediaUrl]: (aid) => d.videoService.fileUrl(id.parse(aid)),
+    [CHANNELS.mediaMakeCaptions]: (input) => {
+      const c = z
+        .object({ assetId: id, model: z.enum(WHISPER_MODELS), language: z.enum(['auto', 'en', 'hi']) })
+        .strict()
+        .parse(input)
+      return d.videoService.makeCaptions(c.assetId, c.model, c.language)
+    },
+    [CHANNELS.mediaCaptions]: (aid) => d.media.captions(id.parse(aid)) ?? null,
+
+    [CHANNELS.videosList]: (cid) => d.videos.list(id.parse(cid)),
+    [CHANNELS.videosCreate]: (input) => {
+      const c = videoCreateSchema.parse(input)
+      return d.videoService.create(c.contentItemId, templateIdSchema.parse(c.template), aspectIdSchema.parse(c.aspect), c.props)
+    },
+    [CHANNELS.videosUpdate]: (input) => {
+      const u = videoUpdateSchema.parse(input)
+      return d.videoService.update(u.videoId, u.aspect, u.props)
+    },
+    [CHANNELS.videosFill]: (input) => {
+      const f = videoFillSchema.parse(input)
+      return d.videoService.fill(f.videoId, f.instruction, f.overrideBudget)
+    },
+    [CHANNELS.videosRender]: (vid) => d.videoService.render(id.parse(vid)),
+    [CHANNELS.videosCancel]: (vid) => d.videoService.cancelRender(id.parse(vid)),
+    [CHANNELS.videosPreviewInput]: (vid) => d.videoService.previewInput(id.parse(vid)),
+    [CHANNELS.videosFileUrl]: (vid) => d.videoService.renderUrl(id.parse(vid)),
+    [CHANNELS.videosSendForReview]: (vid) => d.videos.sendForReview(id.parse(vid)),
+    [CHANNELS.videosApprovals]: (vid) => d.videos.approvals(id.parse(vid)),
+    [CHANNELS.videosOpen]: async (vid) => {
+      await d.openPath(d.videoService.renderedFile(id.parse(vid)))
+      return true as const
+    },
+    [CHANNELS.videosShowInFolder]: (vid) => (d.showInFolder(d.videoService.renderedFile(id.parse(vid))), true as const),
+
+    [CHANNELS.engineStatus]: () => d.videoService.status(),
+    [CHANNELS.engineCheckRender]: async () => {
+      const r = await d.videoService.checkRender()
+      return { seconds: r.seconds, width: r.width, height: r.height, fileName: r.file.split(/[\\/]/).pop() ?? '' }
+    },
+    [CHANNELS.enginePrepareWhisper]: async (model) => {
+      await d.videoService.prepareWhisper(z.enum(WHISPER_MODELS).parse(model))
+      return true as const
+    },
+    [CHANNELS.jobsGet]: (jid) => {
+      const j = d.jobs.get(z.string().min(1).max(100).parse(jid))
+      return j ? { id: j.id, type: j.type, status: j.status, error: j.error ?? null } : null
+    }
   }
 
   const wrapped: Record<string, Handler> = {}

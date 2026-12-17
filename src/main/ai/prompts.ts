@@ -2,6 +2,7 @@ import brandVoice from '../../../prompts/brand-voice.md?raw'
 import scriptWriter from '../../../prompts/script-writer.md?raw'
 import hookVariants from '../../../prompts/hook-variants.md?raw'
 import captionHashtags from '../../../prompts/caption-hashtags.md?raw'
+import templateProps from '../../../prompts/template-props.md?raw'
 
 export interface Prompt {
   name: string
@@ -28,6 +29,7 @@ export const PROMPTS = {
   'brand-voice': parsePrompt(brandVoice),
   'script-writer': parsePrompt(scriptWriter),
   'hook-variants': parsePrompt(hookVariants),
-  'caption-hashtags': parsePrompt(captionHashtags)
+  'caption-hashtags': parsePrompt(captionHashtags),
+  'template-props': parsePrompt(templateProps)
 } as const
 export type PromptName = Exclude<keyof typeof PROMPTS, 'brand-voice'>

@@ -5,6 +5,30 @@ import type {
   Task, TaskFilter, TaskInput
 } from './crm'
 import type { AiResult, BudgetStatus, CostSummary, EditScriptInput, GenerateScriptInput, RegenerateSectionInput, ScriptVersion } from './ai'
+import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
+
+export interface CaptionTrackInfo {
+  id: string
+  assetId: string
+  language: string
+  model: string
+  words: CaptionWord[]
+  createdAt: string
+}
+
+export interface JobInfo {
+  id: string
+  type: string
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+  error: string | null
+}
+
+export interface CheckRenderResult {
+  seconds: number
+  width: number | null
+  height: number | null
+  fileName: string
+}
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -103,6 +127,43 @@ export interface RendererApi {
     summary(month: string): Promise<Result<CostSummary>>
     budget(clientId: string): Promise<Result<BudgetStatus>>
   }
+  media: {
+    list(clientId: string): Promise<Result<MediaAsset[]>>
+    /** Opens a file picker and copies the picked files into the client's media library. */
+    addFiles(clientId: string, contentItemId?: string): Promise<Result<{ added: MediaAsset[]; skipped: string[] }>>
+    remove(id: string): Promise<Result<true>>
+    /** A 127.0.0.1 URL for previewing the file inside the app. */
+    url(id: string): Promise<Result<string>>
+    /** Queues speech-to-captions on this laptop. Returns the job id. */
+    makeCaptions(input: { assetId: string; model: WhisperModel; language: 'auto' | 'en' | 'hi' }): Promise<Result<string>>
+    captions(assetId: string): Promise<Result<CaptionTrackInfo | null>>
+  }
+  videos: {
+    list(contentItemId: string): Promise<Result<VideoVersion[]>>
+    create(input: { contentItemId: string; template: TemplateId; aspect?: Aspect; props?: Record<string, unknown> }): Promise<Result<VideoVersion>>
+    update(input: { videoId: string; aspect?: Aspect; props: Record<string, unknown> }): Promise<Result<VideoVersion>>
+    /** Calls Claude to fill the template from the approved script and the media library. */
+    fill(input: { videoId: string; instruction?: string; overrideBudget?: boolean }): Promise<Result<AiResult<VideoVersion>>>
+    render(videoId: string): Promise<Result<VideoVersion>>
+    cancel(videoId: string): Promise<Result<VideoVersion>>
+    /** Props, file URLs and captions for the in-app preview player. */
+    previewInput(videoId: string): Promise<Result<RenderInput>>
+    /** URL of the rendered MP4, for playing it in the app. */
+    fileUrl(videoId: string): Promise<Result<string>>
+    sendForReview(videoId: string): Promise<Result<VideoVersion>>
+    approvals(videoId: string): Promise<Result<Approval[]>>
+    open(videoId: string): Promise<Result<true>>
+    showInFolder(videoId: string): Promise<Result<true>>
+  }
+  engine: {
+    status(): Promise<Result<EngineStatus>>
+    /** Renders a short sample to check the browser, templates and ffmpeg (setup step 5). */
+    checkRender(): Promise<Result<CheckRenderResult>>
+    prepareWhisper(model: WhisperModel): Promise<Result<true>>
+  }
+  jobs: {
+    get(id: string): Promise<Result<JobInfo | null>>
+  }
 }
 
 export const CHANNELS = {
@@ -157,5 +218,27 @@ export const CHANNELS = {
   scriptsRequestChanges: 'scripts:requestChanges',
   scriptsApprovals: 'scripts:approvals',
   costsSummary: 'costs:summary',
-  costsBudget: 'costs:budget'
+  costsBudget: 'costs:budget',
+  mediaList: 'media:list',
+  mediaAddFiles: 'media:addFiles',
+  mediaRemove: 'media:remove',
+  mediaUrl: 'media:url',
+  mediaMakeCaptions: 'media:makeCaptions',
+  mediaCaptions: 'media:captions',
+  videosList: 'videos:list',
+  videosCreate: 'videos:create',
+  videosUpdate: 'videos:update',
+  videosFill: 'videos:fill',
+  videosRender: 'videos:render',
+  videosCancel: 'videos:cancel',
+  videosPreviewInput: 'videos:previewInput',
+  videosFileUrl: 'videos:fileUrl',
+  videosSendForReview: 'videos:sendForReview',
+  videosApprovals: 'videos:approvals',
+  videosOpen: 'videos:open',
+  videosShowInFolder: 'videos:showInFolder',
+  engineStatus: 'engine:status',
+  engineCheckRender: 'engine:checkRender',
+  enginePrepareWhisper: 'engine:prepareWhisper',
+  jobsGet: 'jobs:get'
 } as const

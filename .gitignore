@@ -6,3 +6,4 @@ dist/
 *.sqlite
 *.sqlite-*
 evals/results/
+resources/remotion-bundle/

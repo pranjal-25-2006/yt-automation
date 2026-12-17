@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import m0001 from './migrations/0001_init.sql?raw'
 import m0002 from './migrations/0002_crm.sql?raw'
 import m0003 from './migrations/0003_scripts_ai.sql?raw'
+import m0004 from './migrations/0004_video.sql?raw'
 
 export interface Migration {
   version: number
@@ -13,7 +14,8 @@ export interface Migration {
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: '0001_init', sql: m0001 },
   { version: 2, name: '0002_crm', sql: m0002 },
-  { version: 3, name: '0003_scripts_ai', sql: m0003 }
+  { version: 3, name: '0003_scripts_ai', sql: m0003 },
+  { version: 4, name: '0004_video', sql: m0004 }
 ]
 
 /**

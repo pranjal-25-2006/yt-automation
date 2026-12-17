@@ -75,7 +75,35 @@ const api: RendererApi = {
   costs: {
     summary: (month) => call(CHANNELS.costsSummary, month),
     budget: (clientId) => call(CHANNELS.costsBudget, clientId)
-  }
+  },
+  media: {
+    list: (clientId) => call(CHANNELS.mediaList, clientId),
+    addFiles: (clientId, contentItemId) => call(CHANNELS.mediaAddFiles, clientId, contentItemId),
+    remove: (id) => call(CHANNELS.mediaRemove, id),
+    url: (id) => call(CHANNELS.mediaUrl, id),
+    makeCaptions: (input) => call(CHANNELS.mediaMakeCaptions, input),
+    captions: (assetId) => call(CHANNELS.mediaCaptions, assetId)
+  },
+  videos: {
+    list: (contentItemId) => call(CHANNELS.videosList, contentItemId),
+    create: (input) => call(CHANNELS.videosCreate, input),
+    update: (input) => call(CHANNELS.videosUpdate, input),
+    fill: (input) => call(CHANNELS.videosFill, input),
+    render: (id) => call(CHANNELS.videosRender, id),
+    cancel: (id) => call(CHANNELS.videosCancel, id),
+    previewInput: (id) => call(CHANNELS.videosPreviewInput, id),
+    fileUrl: (id) => call(CHANNELS.videosFileUrl, id),
+    sendForReview: (id) => call(CHANNELS.videosSendForReview, id),
+    approvals: (id) => call(CHANNELS.videosApprovals, id),
+    open: (id) => call(CHANNELS.videosOpen, id),
+    showInFolder: (id) => call(CHANNELS.videosShowInFolder, id)
+  },
+  engine: {
+    status: () => call(CHANNELS.engineStatus),
+    checkRender: () => call(CHANNELS.engineCheckRender),
+    prepareWhisper: (model) => call(CHANNELS.enginePrepareWhisper, model)
+  },
+  jobs: { get: (id) => call(CHANNELS.jobsGet, id) }
 }
 
 contextBridge.exposeInMainWorld('api', api)

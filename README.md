@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 3 (this version): Claude scripts and cost tracking, on top of the Phase 2 CRM.**
+Built in phases. **Phase 4 (this version): video templates, live preview and phone-ready MP4 export, on top of Phase 3.**
 
 ## Run it
 
@@ -16,6 +16,7 @@ Needs Node.js 20 or newer (22 LTS recommended) and Git.
 npm install        # also rebuilds native modules (SQLite) for Electron
 npm run dev        # opens the app with hot reload
 npm test           # unit tests (run inside Electron's Node, same as the app)
+npm run bundle:templates && npm run test:render   # renders all 5 templates at 3 sizes (about 3 min)
 npm run typecheck
 npm run eval       # script evals; skipped unless YTA_EVALS=1 and ANTHROPIC_API_KEY are set (paid)
 npm run build && npm start   # production build, then run it
@@ -118,6 +119,44 @@ Database migration `0002_crm` upgrades a Phase 1 database in place and keeps its
 Database migration `0003_scripts_ai` adds script sources and change notes, the override flag on usage
 rows, and the script approval triggers. It upgrades a Phase 2 database in place.
 
+## Phase 4: what works (video)
+
+- **Five templates** (Remotion, React): talking head with captions, product showcase, text explainer,
+  before and after, testimonial or quote. Each renders at 9:16 (1080×1920, default), 1:1 (1080×1080)
+  and 4:5 (1080×1350), with the client's brand colours, an optional logo, music and voiceover, and an
+  end card.
+- **Video editor.** On a card with an approved script, "Make video" opens the editor: pick a template,
+  add files to the client's media library (footage, photos, music, voiceover; they are copied into the
+  data folder and stay on the laptop), fill the fields, switch the size, and watch the live preview
+  (the same React code the render uses). Each save is a version; approved versions are locked.
+- **Fill with Claude.** Claude gets the approved script, the brand profile and the list of files, and
+  returns only the template's props as JSON (`prompts/template-props.md`, Fast tier). The answer is
+  checked with Zod and can only point at files in that client's library. Budgets apply as in Phase 3.
+- **Render MP4.** Rendering runs in a background job: Remotion renders the frames, then ffmpeg
+  (bundled, ffmpeg-static) re-encodes to H.264 High, AAC 48 kHz stereo, yuv420p, `+faststart`, adding
+  a silent track if there is no sound. The app checks the result before saving it. Progress and Cancel
+  show in the editor; a render cut off by closing the app is marked failed on the next start.
+- **Captions from speech.** "Make captions" runs whisper.cpp on the laptop's CPU (model "base", faster,
+  or "small", better for Hindi), with word timings, for English, Hindi or auto. Three caption styles:
+  bold pop (word by word), clean lines and brand box. Captions can be turned off.
+- **Video review.** "Send for review" moves the card to Video review. Approving the card records the
+  approval against that exact video file and locks it. Request changes sends it back to Editing. The
+  database refuses an approved video without an approval record, a new video stored as approved, and
+  any change to an approved video's file or settings.
+- **Setup check.** Onboarding step 5 and Settings > Video engine show ffmpeg, the templates, the render
+  browser and whisper, and render a 1080×1920 sample to prove rendering works on that laptop.
+- **Downloads on first use.** The first render downloads Remotion's render browser (about 100 MB). The
+  first captions download whisper.cpp and the model (base about 150 MB, small about 480 MB). All go in
+  the data folder's `tools/` and are reused after that. Nothing else leaves the laptop.
+
+**Remotion licence.** Remotion is free for individuals, for-profit companies with up to 3 employees,
+and non-profits. A company with 4 or more people that uses this app needs a Remotion Company License
+(remotion.pro). Selling a product whose main purpose is to be a Remotion derivative is not allowed
+under the free licence. Check the terms at remotion.dev/license before selling this app to agencies.
+
+Database migration `0004_video` adds the media library, caption tracks, video versions with their
+render state, and the video approval triggers. It upgrades a Phase 3 database in place.
+
 ## Data folder
 
 | OS | Location |
@@ -126,7 +165,7 @@ rows, and the script approval triggers. It upgrades a Phase 2 database in place.
 | macOS | `~/Library/Application Support/yt-automation` |
 | Linux | `~/.config/yt-automation` |
 
-Inside: `yt-automation.sqlite`, `media/`, `renders/`, `exports/`, `logs/`.
+Inside: `yt-automation.sqlite`, `media/`, `renders/`, `exports/`, `logs/`, `tools/` (render browser and whisper).
 
 ## Project layout
 
@@ -135,6 +174,7 @@ src/shared/    pipeline statuses, Zod schemas, AI schemas, claims check, IPC typ
 src/main/      Electron main process: db, migrations, repos, keychain, logger, job queue, Claude service, IPC
 src/preload/   the window.api bridge
 src/renderer/  React screens: onboarding, pipeline board, clients and client page, calendar, tasks, settings
+src/templates/ Remotion video templates and bundled Noto fonts (bundled by scripts/bundle-templates.mjs)
 prompts/       versioned prompt files
 evals/         20 sample briefs, grader and the eval runner
 tests/         Vitest unit tests
@@ -165,11 +205,26 @@ tests/         Vitest unit tests
   "Write script with Claude" with no key stops before any call; a script picked a new hook, had a beat
   edited, got a claims warning for "pakka viral hoga", was fixed, sent for review and approved, and the
   card moved to Editing; AI costs page and model prices checked.
+- Phase 4 tests: template props for all 5 templates, Claude's props mapped and limited to the client's
+  files, caption pages, whisper output clean-up, ffmpeg probe parsing and export settings, a real
+  re-encode of a full-range clip to yuv420p with faststart, the local media server (token, folder
+  limits, byte ranges, 416, HEAD), the video approval triggers, Phase 3 to 4 upgrade, and the full flow
+  with a fake renderer: add files, fill with Claude, render, send for review, approve, request changes,
+  locked versions, wrong client's files refused, failed and interrupted renders, captions with a
+  stand-in whisper. 108 tests in all.
+- Real renders: all 5 templates at all 3 sizes rendered with Remotion and checked as H.264, AAC,
+  yuv420p, faststart and the right size (`npm run test:render`; also runs in GitHub Actions on changes
+  to the templates).
+- Phase 4 in the real app (headless Linux, driven by a script): a Phase 3 database upgraded in place;
+  files added; a product showcase filled, previewed, rendered to MP4 (1080×1920, 11 s, 3.1 MB), played
+  back, sent for review and approved from the card, which locked it; a text explainer previewed at 4:5;
+  a talking head previewed from footage; the sample render in Settings passed.
+- Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
+  a stand-in). The first real run will be on your laptop.
 - Not yet run: the paid eval against the real API.
 - Not yet verified: Windows Credential Manager, macOS Keychain, and the Windows/macOS installers.
 
 ## Coming next
 
-4 video templates ·
 5 research · 6 posting (manual export, Buffer, Zernio, Meta) · 7 analytics and reports ·
 8 custom animation mode · 9 installers and auto-update.

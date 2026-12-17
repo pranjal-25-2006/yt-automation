@@ -13,6 +13,12 @@ import { createUsageRepo } from '../src/main/db/repos/usage'
 import { createClaudeService } from '../src/main/ai/claude'
 import { createScriptService } from '../src/main/services/scripts'
 import { createLogger } from '../src/main/logger'
+import { createMediaRepo } from '../src/main/db/repos/media'
+import { createVideosRepo } from '../src/main/db/repos/videos'
+import { createVideoService, type VideoServiceDeps } from '../src/main/services/videos'
+import { createJobQueue } from '../src/main/jobs/queue'
+import { startMediaServer, type MediaServer } from '../src/main/video/media-server'
+import { join } from 'node:path'
 
 export const memDb = () => openDatabase(':memory:')
 
@@ -27,7 +33,9 @@ export function repos(db: Database.Database) {
     calendar: createCalendarRepo(db),
     scripts: createScriptsRepo(db),
     usage: createUsageRepo(db),
-    settings: createSettingsRepo(db)
+    settings: createSettingsRepo(db),
+    media: createMediaRepo(db),
+    videos: createVideosRepo(db)
   }
 }
 
@@ -53,7 +61,9 @@ export function crmDeps(db: Database.Database, mediaDir: string) {
   const toPick: string[] = []
   const r = repos(db)
   const ai = aiStack(db, { key: null })
+  const video = videoStack(db, join(mediaDir, '..'), { key: null })
   return {
+    video,
     opened,
     toPick,
     deps: {
@@ -69,7 +79,59 @@ export function crmDeps(db: Database.Database, mediaDir: string) {
       openUrl: async (u: string) => void opened.push(`url:${u}`),
       scripts: ai.scripts,
       scriptService: ai.scriptService,
-      usage: ai.usage
+      usage: ai.usage,
+      media: r.media,
+      videos: r.videos,
+      videoService: video.service,
+      jobs: video.jobs,
+      transaction: <T>(fn: () => T): T => db.transaction(fn)(),
+      showInFolder: (p: string) => void opened.push(`folder:${p}`)
+    }
+  }
+}
+
+/**
+ * Video service with a job queue and a real local media server. Rendering and whisper are
+ * replaced unless a test passes its own. Call close() at the end.
+ */
+export function videoStack(
+  db: Database.Database,
+  root: string,
+  opts: { fetch?: typeof fetch; key?: string | null; render?: VideoServiceDeps['render']; whisperDeps?: VideoServiceDeps['whisperDeps']; engine?: Partial<VideoServiceDeps['engine']> } = {}
+) {
+  const ai = aiStack(db, { fetch: opts.fetch, key: opts.key })
+  const jobs = createJobQueue(db)
+  let server: Promise<MediaServer> | null = null
+  const mediaDir = join(root, 'media')
+  const rendersDir = join(root, 'renders')
+  const mediaServer = () => (server ??= startMediaServer([mediaDir, rendersDir]))
+  const service = createVideoService({
+    videos: ai.videos,
+    media: ai.media,
+    content: ai.content,
+    clients: ai.clients,
+    scripts: ai.scripts,
+    claude: ai.claude,
+    jobs,
+    logger: createLogger(),
+    mediaServer,
+    mediaDir,
+    rendersDir,
+    engine: { bundleDir: join(root, 'bundle'), toolsDir: join(root, 'tools'), ...opts.engine },
+    whisperDeps: opts.whisperDeps ?? (async () => { throw new Error('whisper disabled in tests') }),
+    render: opts.render ?? (async () => { throw new Error('rendering disabled in tests') })
+  })
+  jobs.start()
+  return {
+    ...ai,
+    jobs,
+    service,
+    mediaDir,
+    rendersDir,
+    mediaServer,
+    async close() {
+      jobs.stop()
+      if (server) (await server).close()
     }
   }
 }

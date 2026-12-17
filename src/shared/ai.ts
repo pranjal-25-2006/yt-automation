@@ -14,6 +14,7 @@ export type Tier = (typeof TIERS)[number]
 export const TIER_FOR = {
   caption: 'fast',
   metadata: 'fast',
+  templateProps: 'fast',
   script: 'standard',
   hooks: 'standard',
   section: 'standard',

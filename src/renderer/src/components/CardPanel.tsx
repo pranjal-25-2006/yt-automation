@@ -10,6 +10,8 @@ import { ReviewDialog } from './ReviewDialog'
 import { ScriptEditor } from './ScriptEditor'
 import type { ScriptVersion } from '@shared/ai'
 import { TaskQuickAdd } from './TaskQuickAdd'
+import { VideoEditor } from './VideoEditor'
+import { TEMPLATE_INFO, type VideoVersion } from '@shared/templates'
 
 interface Props {
   item: ContentItem
@@ -36,11 +38,14 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
   const [error, setError] = useState<string | null>(null)
   const [scripts, setScripts] = useState<ScriptVersion[]>([])
   const [scriptOpen, setScriptOpen] = useState(false)
+  const [videos, setVideos] = useState<VideoVersion[]>([])
+  const [videoOpen, setVideoOpen] = useState(false)
 
   const load = useCallback(() => {
     unwrap(api.content.approvals(item.id)).then(setHistory, () => {})
     unwrap(api.tasks.list({ linkedType: 'content_item', linkedId: item.id })).then(setTasks, () => {})
     unwrap(api.scripts.list(item.id)).then(setScripts, () => {})
+    unwrap(api.videos.list(item.id)).then(setVideos, () => {})
   }, [item.id])
   useEffect(load, [load])
   useEffect(() => setItem(initial), [initial])
@@ -56,6 +61,9 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
   const canRequest = ['video_review', 'approved'].includes(item.status) || (item.status === 'script_review' && scripts.length === 0)
   const latest = scripts[0]
   const approvedScript = scripts.find((v) => v.status === 'approved')
+  const latestVideo = videos[0]
+  const inReview = videos.find((v) => v.reviewAt && v.status === 'ready')
+  const approvedVideo = videos.find((v) => v.status === 'approved')
   const movable = (FREE_STAGES as readonly string[]).includes(item.status) || item.status === 'approved'
 
   return (
@@ -135,7 +143,30 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
       </section>
 
       <section className="stack">
+        <h3>Video</h3>
+        {latestVideo ? (
+          <p className="tiny">
+            v{latestVideo.version} · {TEMPLATE_INFO[latestVideo.template].label} · {latestVideo.aspect}
+            <br />
+            <span className="muted">
+              {inReview ? `v${inReview.version} is in review` : approvedVideo ? `v${approvedVideo.version} approved` : { draft: 'Draft', rendering: 'Rendering', ready: 'Rendered', failed: 'Render failed', approved: 'Approved', rejected: 'Changes requested' }[latestVideo.status]}
+            </span>
+          </p>
+        ) : (
+          <p className="muted tiny">No video yet.</p>
+        )}
+        <div className="row">
+          <button className={latestVideo ? 'btn small' : 'btn primary small'} onClick={() => setVideoOpen(true)}>
+            {latestVideo ? 'Open video' : 'Make video'}
+          </button>
+        </div>
+      </section>
+
+      <section className="stack">
         <h3>Review</h3>
+        {canApprove && inReview && (
+          <p className="tiny">Approving locks video v{inReview.version} ({inReview.fileName}).</p>
+        )}
         {item.status === 'approved' && <div className="notice ok">Approved. Posting comes in Phase 6.</div>}
         {item.status === 'script_review' && scripts.length > 0 && <p className="muted tiny">Approve or send back the script from the script window.</p>}
         {!canApprove && !canRequest && item.status !== 'script_review' && item.status !== 'approved' && (
@@ -206,6 +237,22 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
             onChanged()
           }}
           onClose={() => setScriptOpen(false)}
+        />
+      )}
+
+      {videoOpen && (
+        <VideoEditor
+          item={item}
+          client={clients.find((c) => c.id === item.clientId)}
+          settings={settings}
+          onChanged={() => {
+            load()
+            onChanged()
+          }}
+          onClose={() => {
+            setVideoOpen(false)
+            load()
+          }}
         />
       )}
 

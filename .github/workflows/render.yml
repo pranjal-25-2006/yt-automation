@@ -1,0 +1,50 @@
+name: Tests and template renders
+
+# Unit tests on every push to main. The real renders (5 templates x 3 sizes) run when the
+# templates or the render code change, or by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: System libraries for Electron and the render browser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 \
+            libasound2t64 libdbus-1-3 libgtk-3-0
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Did the templates change?
+        id: changed
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || \
+             git diff --name-only HEAD~1 HEAD | grep -qE '^(src/templates/|src/shared/templates.ts|src/main/video/|scripts/bundle-templates.mjs|package-lock.json)'; then
+            echo "render=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Render every template at every size
+        if: steps.changed.outputs.render == 'yes'
+        run: |
+          npm run bundle:templates
+          npm run test:render

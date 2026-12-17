@@ -19,6 +19,11 @@ import { createLogger, registerSecret } from './logger'
 import { resolvePaths } from './paths'
 import { createKeychain, osKeychainBackend } from './secrets/keychain'
 import { testAnthropicKey } from './services/anthropic-check'
+import { createMediaRepo } from './db/repos/media'
+import { createVideosRepo } from './db/repos/videos'
+import { createVideoService } from './services/videos'
+import { startMediaServer, type MediaServer } from './video/media-server'
+import { loadWhisperDeps } from './video/whisper'
 
 const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
 
@@ -73,7 +78,6 @@ app.whenReady().then(async () => {
   const db = openDatabase(paths.db)
   const keychain = createKeychain(osKeychainBackend())
   const jobs = createJobQueue(db)
-  jobs.start()
 
   const clients = createClientsRepo(db)
   const settings = createSettingsRepo(db)
@@ -94,6 +98,37 @@ app.whenReady().then(async () => {
   })
   const scriptService = createScriptService({ claude, scripts, content, clients, briefs })
 
+  // ---- video engine (Phase 4) ----
+  const media = createMediaRepo(db)
+  const videos = createVideosRepo(db)
+  let mediaServer: Promise<MediaServer> | null = null
+  const getMediaServer = () => (mediaServer ??= startMediaServer([paths.media, paths.renders]))
+  // Packaged: the templates bundle ships in resources. Dev: built by `npm run bundle:templates`.
+  const bundleDir = app.isPackaged ? join(process.resourcesPath, 'remotion-bundle') : join(app.getAppPath(), 'resources', 'remotion-bundle')
+  const videoService = createVideoService({
+    videos,
+    media,
+    content,
+    clients,
+    scripts,
+    claude,
+    jobs,
+    logger,
+    mediaServer: getMediaServer,
+    mediaDir: paths.media,
+    rendersDir: paths.renders,
+    engine: {
+      bundleDir,
+      toolsDir: paths.tools,
+      // Test hook: use a Chrome that is already on disk instead of downloading one.
+      browserExecutable: process.env.YTA_BROWSER_EXECUTABLE || undefined
+    },
+    whisperDeps: loadWhisperDeps
+  })
+  videoService.recoverStuck()
+  // Start the queue only once every job type has its handler.
+  jobs.start()
+
   const handlers = createHandlers({
     clients,
     settings,
@@ -112,7 +147,7 @@ app.whenReady().then(async () => {
       // Test hook: YTA_PICK_FILES (paths joined by the OS path delimiter) replaces the dialog.
       if (process.env.YTA_PICK_FILES) return process.env.YTA_PICK_FILES.split(delimiter)
       const r = await dialog.showOpenDialog(win!, {
-        title: 'Add reference files',
+        title: 'Add files',
         properties: ['openFile', 'multiSelections'],
         filters: [
           { name: 'Images, video, audio, documents', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'mov', 'webm', 'mp3', 'wav', 'm4a', 'pdf', 'txt', 'docx'] },
@@ -128,7 +163,13 @@ app.whenReady().then(async () => {
     openUrl: (u) => shell.openExternal(u),
     scripts,
     scriptService,
-    usage
+    usage,
+    media,
+    videos,
+    videoService,
+    jobs,
+    transaction: (fn) => db.transaction(fn)(),
+    showInFolder: (p) => shell.showItemInFolder(p)
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {
@@ -155,6 +196,7 @@ app.whenReady().then(async () => {
 
   app.on('before-quit', () => {
     jobs.stop()
+    void mediaServer?.then((m) => m.close())
     db.close()
   })
   app.on('activate', () => {

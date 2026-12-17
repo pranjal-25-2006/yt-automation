@@ -9,10 +9,16 @@ files:
 asarUnpack:
   - '**/*.node'
   - 'resources/**'
+  # Executables can't run from inside the asar archive.
+  - 'node_modules/ffmpeg-static/**'
+  - 'node_modules/@remotion/compositor-*/**'
 extraResources:
   - from: resources
     to: resources
-    filter: ['**/*']
+    filter: ['**/*', '!remotion-bundle/**']
+  # The video templates, built by `npm run bundle:templates`.
+  - from: resources/remotion-bundle
+    to: remotion-bundle
 win:
   target: nsis
 nsis:
