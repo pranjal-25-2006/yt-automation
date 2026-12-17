@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AppInfo } from '@shared/ipc'
 import { ASPECTS, LANGUAGES, type Settings } from '@shared/schemas'
 import { api, unwrap } from '../lib/api'
+import { ModelSettings } from '../components/ModelSettings'
 
 export function SettingsPage({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null)
@@ -132,6 +133,8 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
           </label>
         </div>
       </section>
+
+      <ModelSettings settings={settings} busy={busy} onSave={(patch) => update(patch)} />
 
       <section className="card stack">
         <h2>About</h2>

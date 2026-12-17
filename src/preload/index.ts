@@ -60,7 +60,22 @@ const api: RendererApi = {
     setStatus: (id, status) => call(CHANNELS.tasksSetStatus, id, status),
     remove: (id) => call(CHANNELS.tasksRemove, id)
   },
-  calendar: { range: (q) => call(CHANNELS.calendarRange, q) }
+  calendar: { range: (q) => call(CHANNELS.calendarRange, q) },
+  scripts: {
+    list: (contentItemId) => call(CHANNELS.scriptsList, contentItemId),
+    generate: (input) => call(CHANNELS.scriptsGenerate, input),
+    regenerateSection: (input) => call(CHANNELS.scriptsRegenerateSection, input),
+    edit: (input) => call(CHANNELS.scriptsEdit, input),
+    chooseHook: (input) => call(CHANNELS.scriptsChooseHook, input),
+    sendForReview: (id) => call(CHANNELS.scriptsSendForReview, id),
+    approve: (input) => call(CHANNELS.scriptsApprove, input),
+    requestChanges: (input) => call(CHANNELS.scriptsRequestChanges, input),
+    approvals: (id) => call(CHANNELS.scriptsApprovals, id)
+  },
+  costs: {
+    summary: (month) => call(CHANNELS.costsSummary, month),
+    budget: (clientId) => call(CHANNELS.costsBudget, clientId)
+  }
 }
 
 contextBridge.exposeInMainWorld('api', api)

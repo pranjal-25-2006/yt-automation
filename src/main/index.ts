@@ -9,9 +9,13 @@ import { createCompetitorsRepo } from './db/repos/competitors'
 import { createContentRepo } from './db/repos/content'
 import { createRefsRepo } from './db/repos/refs'
 import { createTasksRepo } from './db/repos/tasks'
+import { createScriptsRepo } from './db/repos/scripts'
+import { createUsageRepo } from './db/repos/usage'
+import { createClaudeService } from './ai/claude'
+import { createScriptService } from './services/scripts'
 import { createHandlers } from './ipc'
 import { createJobQueue } from './jobs/queue'
-import { createLogger } from './logger'
+import { createLogger, registerSecret } from './logger'
 import { resolvePaths } from './paths'
 import { createKeychain, osKeychainBackend } from './secrets/keychain'
 import { testAnthropicKey } from './services/anthropic-check'
@@ -71,17 +75,36 @@ app.whenReady().then(async () => {
   const jobs = createJobQueue(db)
   jobs.start()
 
+  const clients = createClientsRepo(db)
+  const settings = createSettingsRepo(db)
+  const content = createContentRepo(db)
+  const briefs = createBriefsRepo(db)
+  const scripts = createScriptsRepo(db)
+  const usage = createUsageRepo(db)
+  const claude = createClaudeService({
+    usage,
+    clients,
+    settings,
+    logger,
+    getKey: () => {
+      const k = keychain.get('anthropic_api_key')
+      registerSecret(k)
+      return k
+    }
+  })
+  const scriptService = createScriptService({ claude, scripts, content, clients, briefs })
+
   const handlers = createHandlers({
-    clients: createClientsRepo(db),
-    settings: createSettingsRepo(db),
+    clients,
+    settings,
     keychain,
     logger,
     info: () => ({ version: app.getVersion(), platform: process.platform, dataDir: paths.root }),
     testKey: (k) => testAnthropicKey(k),
-    briefs: createBriefsRepo(db),
+    briefs,
     refs: createRefsRepo(db),
     competitors: createCompetitorsRepo(db),
-    content: createContentRepo(db),
+    content,
     tasks: createTasksRepo(db),
     calendar: createCalendarRepo(db),
     mediaDir: paths.media,
@@ -102,7 +125,10 @@ app.whenReady().then(async () => {
       const err = await shell.openPath(p)
       if (err) throw new Error(err)
     },
-    openUrl: (u) => shell.openExternal(u)
+    openUrl: (u) => shell.openExternal(u),
+    scripts,
+    scriptService,
+    usage
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {

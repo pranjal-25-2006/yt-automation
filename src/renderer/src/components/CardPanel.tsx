@@ -7,6 +7,8 @@ import { dueTone, shortDate, stamp } from '../lib/format'
 import { ContentForm } from './ContentForm'
 import { ErrorNote } from './Modal'
 import { ReviewDialog } from './ReviewDialog'
+import { ScriptEditor } from './ScriptEditor'
+import type { ScriptVersion } from '@shared/ai'
 import { TaskQuickAdd } from './TaskQuickAdd'
 
 interface Props {
@@ -32,10 +34,13 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
   const [tasks, setTasks] = useState<Task[]>([])
   const [review, setReview] = useState<'approve' | 'changes' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [scripts, setScripts] = useState<ScriptVersion[]>([])
+  const [scriptOpen, setScriptOpen] = useState(false)
 
   const load = useCallback(() => {
     unwrap(api.content.approvals(item.id)).then(setHistory, () => {})
     unwrap(api.tasks.list({ linkedType: 'content_item', linkedId: item.id })).then(setTasks, () => {})
+    unwrap(api.scripts.list(item.id)).then(setScripts, () => {})
   }, [item.id])
   useEffect(load, [load])
   useEffect(() => setItem(initial), [initial])
@@ -47,7 +52,10 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
   }
 
   const canApprove = item.status === 'video_review'
-  const canRequest = ['script_review', 'video_review', 'approved'].includes(item.status)
+  // Script review is done on the script itself once one exists.
+  const canRequest = ['video_review', 'approved'].includes(item.status) || (item.status === 'script_review' && scripts.length === 0)
+  const latest = scripts[0]
+  const approvedScript = scripts.find((v) => v.status === 'approved')
   const movable = (FREE_STAGES as readonly string[]).includes(item.status) || item.status === 'approved'
 
   return (
@@ -108,9 +116,31 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
       )}
 
       <section className="stack">
+        <h3>Script</h3>
+        {latest ? (
+          <p className="tiny">
+            v{latest.version} · {{ draft: 'Draft', in_review: 'In review', approved: 'Approved', rejected: 'Changes requested' }[latest.status]}
+            {approvedScript && approvedScript.id !== latest.id ? ` · v${approvedScript.version} approved` : ''}
+            <br />
+            <span className="muted">{latest.body.hook}</span>
+          </p>
+        ) : (
+          <p className="muted tiny">No script yet.</p>
+        )}
+        <div className="row">
+          <button className={latest ? 'btn small' : 'btn primary small'} onClick={() => setScriptOpen(true)}>
+            {latest ? 'Open script' : 'Write script'}
+          </button>
+        </div>
+      </section>
+
+      <section className="stack">
         <h3>Review</h3>
         {item.status === 'approved' && <div className="notice ok">Approved. Posting comes in Phase 6.</div>}
-        {!canApprove && !canRequest && <p className="muted tiny">Move the card to Script review or Video review to review it.</p>}
+        {item.status === 'script_review' && scripts.length > 0 && <p className="muted tiny">Approve or send back the script from the script window.</p>}
+        {!canApprove && !canRequest && item.status !== 'script_review' && item.status !== 'approved' && (
+          <p className="muted tiny">Scripts are reviewed in the script window. Videos are approved here from Video review.</p>
+        )}
         <div className="row">
           {canApprove && <button className="btn primary" onClick={() => setReview('approve')}>Approve</button>}
           {canRequest && <button className="btn" onClick={() => setReview('changes')}>Request changes</button>}
@@ -163,6 +193,20 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
         >
           Delete card
         </button>
+      )}
+
+      {scriptOpen && (
+        <ScriptEditor
+          item={item}
+          client={clients.find((c) => c.id === item.clientId)}
+          settings={settings}
+          onSettings={onSettings}
+          onChanged={() => {
+            load()
+            onChanged()
+          }}
+          onClose={() => setScriptOpen(false)}
+        />
       )}
 
       {review && (

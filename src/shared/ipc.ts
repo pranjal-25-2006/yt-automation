@@ -4,6 +4,7 @@ import type {
   CompetitorInput, ContentInput, ContentItem, MoveInput, Ref, RefPatch, RefUrlInput, RequestChangesInput,
   Task, TaskFilter, TaskInput
 } from './crm'
+import type { AiResult, BudgetStatus, CostSummary, EditScriptInput, GenerateScriptInput, RegenerateSectionInput, ScriptVersion } from './ai'
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -85,6 +86,23 @@ export interface RendererApi {
   calendar: {
     range(query: CalendarQuery): Promise<Result<CalendarEvent[]>>
   }
+  scripts: {
+    /** Every version for a card, newest first. */
+    list(contentItemId: string): Promise<Result<ScriptVersion[]>>
+    /** Calls Claude. Fails with a message starting BUDGET_BLOCKED: when the client is over budget. */
+    generate(input: GenerateScriptInput): Promise<Result<AiResult<ScriptVersion>>>
+    regenerateSection(input: RegenerateSectionInput): Promise<Result<AiResult<ScriptVersion>>>
+    edit(input: EditScriptInput): Promise<Result<ScriptVersion>>
+    chooseHook(input: { scriptId: string; index: number }): Promise<Result<ScriptVersion>>
+    sendForReview(scriptId: string): Promise<Result<ScriptVersion>>
+    approve(input: { scriptId: string; approvedBy: string; comments?: string }): Promise<Result<ScriptVersion>>
+    requestChanges(input: { scriptId: string; by: string; comments: string }): Promise<Result<ScriptVersion>>
+    approvals(scriptId: string): Promise<Result<Approval[]>>
+  }
+  costs: {
+    summary(month: string): Promise<Result<CostSummary>>
+    budget(clientId: string): Promise<Result<BudgetStatus>>
+  }
 }
 
 export const CHANNELS = {
@@ -128,5 +146,16 @@ export const CHANNELS = {
   tasksUpdate: 'tasks:update',
   tasksSetStatus: 'tasks:setStatus',
   tasksRemove: 'tasks:remove',
-  calendarRange: 'calendar:range'
+  calendarRange: 'calendar:range',
+  scriptsList: 'scripts:list',
+  scriptsGenerate: 'scripts:generate',
+  scriptsRegenerateSection: 'scripts:regenerateSection',
+  scriptsEdit: 'scripts:edit',
+  scriptsChooseHook: 'scripts:chooseHook',
+  scriptsSendForReview: 'scripts:sendForReview',
+  scriptsApprove: 'scripts:approve',
+  scriptsRequestChanges: 'scripts:requestChanges',
+  scriptsApprovals: 'scripts:approvals',
+  costsSummary: 'costs:summary',
+  costsBudget: 'costs:budget'
 } as const

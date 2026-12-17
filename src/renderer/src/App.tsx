@@ -3,6 +3,7 @@ import type { Settings } from '@shared/schemas'
 import { api, unwrap } from './lib/api'
 import { Onboarding } from './routes/onboarding/Onboarding'
 import { Calendar } from './routes/Calendar'
+import { Costs } from './routes/Costs'
 import { ClientPage } from './routes/ClientPage'
 import { Clients } from './routes/Clients'
 import { Pipeline } from './routes/Pipeline'
@@ -15,6 +16,7 @@ type Route =
   | { page: 'client'; clientId: string }
   | { page: 'calendar' }
   | { page: 'tasks' }
+  | { page: 'costs' }
   | { page: 'settings' }
 
 const NAV: { page: Route['page']; label: string }[] = [
@@ -22,6 +24,7 @@ const NAV: { page: Route['page']; label: string }[] = [
   { page: 'clients', label: 'Clients' },
   { page: 'calendar', label: 'Calendar' },
   { page: 'tasks', label: 'Tasks' },
+  { page: 'costs', label: 'AI costs' },
   { page: 'settings', label: 'Settings' }
 ]
 
@@ -58,7 +61,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-foot muted">Phase 2 · local only</div>
+        <div className="sidebar-foot muted">Phase 3 · local only</div>
       </aside>
       <main className="content">
         {route.page === 'pipeline' && (
@@ -70,6 +73,7 @@ export function App() {
         )}
         {route.page === 'calendar' && <Calendar onOpenClient={openClient} />}
         {route.page === 'tasks' && <Tasks />}
+        {route.page === 'costs' && <Costs />}
         {route.page === 'settings' && <SettingsPage settings={settings} onChange={setSettings} />}
       </main>
     </div>

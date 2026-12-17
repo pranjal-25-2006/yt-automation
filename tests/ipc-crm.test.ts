@@ -97,3 +97,22 @@ describe('CRM IPC', () => {
     expect(await h[CHANNELS.refsAddFiles](client.data.id)).toEqual({ ok: true, data: [] })
   })
 })
+
+describe('Scripts and costs IPC', () => {
+  it('validates input and returns plain errors instead of throwing', async () => {
+    const { h } = setup()
+    const client = (await h[CHANNELS.clientsCreate]({ name: 'Cafe Bhopal' })) as Ok<{ id: string }>
+    const item = (await h[CHANNELS.contentCreate]({ clientId: client.data.id, title: 'Cold coffee reel' })) as Ok<{ id: string }>
+    // No key saved in this setup, so nothing is sent anywhere.
+    expect(await h[CHANNELS.scriptsGenerate]({ contentItemId: item.data.id, language: 'en', durationS: 30 })).toEqual({
+      ok: false,
+      error: 'Add your Anthropic API key in Settings first.'
+    })
+    expect(await h[CHANNELS.scriptsGenerate]({ contentItemId: item.data.id, language: 'fr', durationS: 30 })).toMatchObject({ ok: false })
+    expect(await h[CHANNELS.scriptsList](item.data.id)).toEqual({ ok: true, data: [] })
+    expect(await h[CHANNELS.costsSummary]('2026-13')).toMatchObject({ ok: false, error: expect.stringMatching(/Month/) })
+    expect(await h[CHANNELS.costsSummary]('2026-12')).toMatchObject({ ok: true, data: { totalInr: 0, calls: 0 } })
+    expect(await h[CHANNELS.costsBudget](client.data.id)).toEqual({ ok: true, data: { budgetInr: null, spentInr: 0, ratio: null, level: 'none' } })
+    expect(await h[CHANNELS.scriptsApprove]({ scriptId: item.data.id, approvedBy: '' })).toMatchObject({ ok: false, error: 'Add your name' })
+  })
+})

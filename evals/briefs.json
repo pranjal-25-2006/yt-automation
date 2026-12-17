@@ -1,0 +1,431 @@
+[
+  {
+    "id": "cafe-bhopal",
+    "durationS": 30,
+    "language": "hinglish",
+    "client": {
+      "name": "Brew Lane Cafe",
+      "industry": "Cafe",
+      "city": "Bhopal",
+      "language": "hinglish",
+      "targetAudience": "College students 18-24",
+      "dos": [
+        "Keep it fun"
+      ],
+      "donts": [
+        "No discounts beyond ₹99 offer"
+      ]
+    },
+    "content": {
+      "title": "₹99 cold coffee launch"
+    },
+    "brief": {
+      "goal": "Weekend footfall",
+      "platform": "instagram",
+      "keyMessage": "New ₹99 cold coffee, made fresh",
+      "cta": "Visit this weekend"
+    }
+  },
+  {
+    "id": "saree-surat",
+    "durationS": 30,
+    "language": "hinglish",
+    "client": {
+      "name": "Wedding Surat",
+      "industry": "Ethnic wear",
+      "city": "Surat",
+      "language": "hinglish",
+      "targetAudience": "Brides 22-30 and their mothers"
+    },
+    "content": {
+      "title": "Pastel lehenga trial fitting"
+    },
+    "brief": {
+      "goal": "Trial fitting enquiries",
+      "platform": "instagram",
+      "keyMessage": "One-visit final fitting with 3D floral work",
+      "cta": "DM to book a trial"
+    }
+  },
+  {
+    "id": "coaching-kota",
+    "durationS": 45,
+    "language": "hi",
+    "client": {
+      "name": "Lakshya Classes",
+      "industry": "Coaching institute",
+      "city": "Kota",
+      "language": "hi",
+      "donts": [
+        "No rank or selection promises"
+      ]
+    },
+    "content": {
+      "title": "Free JEE doubt session"
+    },
+    "brief": {
+      "goal": "Demo class signups",
+      "platform": "instagram",
+      "keyMessage": "Free doubt-clearing session every Sunday",
+      "cta": "Register on WhatsApp"
+    }
+  },
+  {
+    "id": "gym-pune",
+    "durationS": 30,
+    "language": "en",
+    "client": {
+      "name": "IronBox Gym",
+      "industry": "Gym",
+      "city": "Pune",
+      "language": "en"
+    },
+    "content": {
+      "title": "Women-only morning batch"
+    },
+    "brief": {
+      "goal": "New memberships",
+      "platform": "instagram",
+      "keyMessage": "Women-only 6-8 AM batch with a female trainer",
+      "cta": "Book a free trial"
+    }
+  },
+  {
+    "id": "dentist-indore",
+    "durationS": 30,
+    "language": "hinglish",
+    "client": {
+      "name": "Smile Studio Dental",
+      "industry": "Dental clinic",
+      "city": "Indore",
+      "language": "hinglish",
+      "donts": [
+        "No medical guarantees",
+        "No before/after claims"
+      ]
+    },
+    "content": {
+      "title": "Painless root canal myth"
+    },
+    "brief": {
+      "goal": "Consultation bookings",
+      "platform": "instagram",
+      "keyMessage": "Modern root canal is mostly painless",
+      "cta": "Call to book"
+    }
+  },
+  {
+    "id": "bakery-lucknow",
+    "durationS": 15,
+    "language": "hi",
+    "client": {
+      "name": "Mithaas Bakery",
+      "industry": "Bakery",
+      "city": "Lucknow",
+      "language": "hi"
+    },
+    "content": {
+      "title": "Eggless cake of the week"
+    },
+    "brief": {
+      "goal": "Pre-orders",
+      "platform": "instagram",
+      "keyMessage": "Eggless chocolate truffle, order 1 day ahead",
+      "cta": "Order on WhatsApp"
+    }
+  },
+  {
+    "id": "realestate-noida",
+    "durationS": 60,
+    "language": "en",
+    "client": {
+      "name": "Skyline Homes",
+      "industry": "Real estate",
+      "city": "Noida",
+      "language": "en",
+      "donts": [
+        "No price appreciation promises"
+      ]
+    },
+    "content": {
+      "title": "2BHK site visit walkthrough"
+    },
+    "brief": {
+      "goal": "Site visit bookings",
+      "platform": "youtube",
+      "keyMessage": "2BHK near metro, possession in 2027",
+      "cta": "Book a site visit"
+    }
+  },
+  {
+    "id": "salon-jaipur",
+    "durationS": 30,
+    "language": "hinglish",
+    "client": {
+      "name": "Glam Room Salon",
+      "industry": "Salon",
+      "city": "Jaipur",
+      "language": "hinglish"
+    },
+    "content": {
+      "title": "Bridal makeup trial"
+    },
+    "brief": {
+      "goal": "Bridal bookings",
+      "platform": "instagram",
+      "keyMessage": "Trial makeup before the big day",
+      "cta": "DM for trial slots"
+    }
+  },
+  {
+    "id": "ca-delhi",
+    "durationS": 45,
+    "language": "en",
+    "client": {
+      "name": "Mehta & Co CA",
+      "industry": "Accounting",
+      "city": "Delhi",
+      "language": "en"
+    },
+    "content": {
+      "title": "GST filing deadline reminder"
+    },
+    "brief": {
+      "goal": "Client enquiries",
+      "platform": "instagram",
+      "keyMessage": "Monthly GST filing for small shops",
+      "cta": "WhatsApp us your GSTIN"
+    },
+    "direction": "Calm, expert tone"
+  },
+  {
+    "id": "kirana-nagpur",
+    "durationS": 15,
+    "language": "hi",
+    "client": {
+      "name": "Sharma Kirana Store",
+      "industry": "Grocery",
+      "city": "Nagpur",
+      "language": "hi"
+    },
+    "content": {
+      "title": "Free home delivery under 2 km"
+    },
+    "brief": {
+      "goal": "Orders",
+      "platform": "instagram",
+      "keyMessage": "Free delivery within 2 km, above ₹300",
+      "cta": "Call or WhatsApp"
+    }
+  },
+  {
+    "id": "boutique-chennai",
+    "durationS": 30,
+    "language": "en",
+    "client": {
+      "name": "Kanchi Threads",
+      "industry": "Silk sarees",
+      "city": "Chennai",
+      "language": "en"
+    },
+    "content": {
+      "title": "How to spot real Kanjivaram silk"
+    },
+    "brief": {
+      "goal": "Store visits",
+      "platform": "instagram",
+      "keyMessage": "3 quick checks for real silk",
+      "cta": "Visit the store"
+    }
+  },
+  {
+    "id": "restaurant-hyd",
+    "durationS": 30,
+    "language": "hinglish",
+    "client": {
+      "name": "Biryani Junction",
+      "industry": "Restaurant",
+      "city": "Hyderabad",
+      "language": "hinglish"
+    },
+    "content": {
+      "title": "Family biryani pack"
+    },
+    "brief": {
+      "goal": "Weekend orders",
+      "platform": "instagram",
+      "keyMessage": "Family pack serves 4",
+      "cta": "Order on Swiggy or call"
+    }
+  },
+  {
+    "id": "tutor-online",
+    "durationS": 45,
+    "language": "hinglish",
+    "client": {
+      "name": "Spoken English with Riya",
+      "industry": "Online tutor",
+      "city": "Online",
+      "language": "hinglish",
+      "donts": [
+        "No job guarantees"
+      ]
+    },
+    "content": {
+      "title": "3 mistakes Hindi speakers make in English"
+    },
+    "brief": {
+      "goal": "Course signups",
+      "platform": "instagram",
+      "keyMessage": "Small fixes that make you sound confident",
+      "cta": "Comment ENGLISH for details"
+    }
+  },
+  {
+    "id": "ayurveda-kerala",
+    "durationS": 30,
+    "language": "en",
+    "client": {
+      "name": "Vaidya Herbals",
+      "industry": "Ayurvedic products",
+      "city": "Kochi",
+      "language": "en",
+      "donts": [
+        "No medical cure claims",
+        "No hair regrowth guarantees"
+      ]
+    },
+    "content": {
+      "title": "Hair oil ingredients explained"
+    },
+    "brief": {
+      "goal": "Online orders",
+      "platform": "instagram",
+      "keyMessage": "Bhringraj and amla, cold pressed",
+      "cta": "Shop via link in bio"
+    }
+  },
+  {
+    "id": "jeweller-rajkot",
+    "durationS": 30,
+    "language": "hi",
+    "client": {
+      "name": "Shree Jewellers",
+      "industry": "Jewellery",
+      "city": "Rajkot",
+      "language": "hi"
+    },
+    "content": {
+      "title": "Lightweight gold earrings for daily wear"
+    },
+    "brief": {
+      "goal": "Store visits",
+      "platform": "instagram",
+      "keyMessage": "Under 4 grams, hallmarked",
+      "cta": "Visit this Dhanteras"
+    }
+  },
+  {
+    "id": "car-detailing-blr",
+    "durationS": 30,
+    "language": "en",
+    "client": {
+      "name": "ShineCraft Detailing",
+      "industry": "Car care",
+      "city": "Bengaluru",
+      "language": "en"
+    },
+    "content": {
+      "title": "Ceramic coating before monsoon"
+    },
+    "brief": {
+      "goal": "Bookings",
+      "platform": "instagram",
+      "keyMessage": "Protects paint from rain spots",
+      "cta": "Book a slot"
+    }
+  },
+  {
+    "id": "yoga-rishikesh",
+    "durationS": 60,
+    "language": "en",
+    "client": {
+      "name": "Ganga Yoga Shala",
+      "industry": "Yoga studio",
+      "city": "Rishikesh",
+      "language": "en"
+    },
+    "content": {
+      "title": "7-day beginner retreat"
+    },
+    "brief": {
+      "goal": "Retreat enquiries",
+      "platform": "youtube",
+      "keyMessage": "Small groups, river-side sessions",
+      "cta": "Email or DM to enquire"
+    }
+  },
+  {
+    "id": "pet-shop-mumbai",
+    "durationS": 15,
+    "language": "hinglish",
+    "client": {
+      "name": "Paws & Co",
+      "industry": "Pet store",
+      "city": "Mumbai",
+      "language": "hinglish"
+    },
+    "content": {
+      "title": "Monsoon paw care tips"
+    },
+    "brief": {
+      "goal": "Followers engaging, store visits",
+      "platform": "instagram",
+      "keyMessage": "Dry paws after walks",
+      "cta": "Save this and visit us"
+    }
+  },
+  {
+    "id": "furniture-jodhpur",
+    "durationS": 45,
+    "language": "hi",
+    "client": {
+      "name": "Marwar Woodcraft",
+      "industry": "Furniture",
+      "city": "Jodhpur",
+      "language": "hi"
+    },
+    "content": {
+      "title": "Handmade sheesham coffee table"
+    },
+    "brief": {
+      "goal": "Enquiries from other cities",
+      "platform": "instagram",
+      "keyMessage": "Made by local artisans, ships across India",
+      "cta": "DM for price"
+    }
+  },
+  {
+    "id": "ev-dealer-ahd",
+    "durationS": 30,
+    "language": "hinglish",
+    "client": {
+      "name": "GreenRide EV",
+      "industry": "Electric scooters",
+      "city": "Ahmedabad",
+      "language": "hinglish",
+      "donts": [
+        "No exact savings promises"
+      ]
+    },
+    "content": {
+      "title": "Running cost per km vs petrol"
+    },
+    "brief": {
+      "goal": "Test rides",
+      "platform": "instagram",
+      "keyMessage": "Lower running cost per km",
+      "cta": "Book a test ride"
+    }
+  }
+]

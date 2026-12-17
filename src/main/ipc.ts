@@ -13,6 +13,10 @@ import type { CompetitorsRepo } from './db/repos/competitors'
 import type { ContentRepo } from './db/repos/content'
 import type { RefsRepo } from './db/repos/refs'
 import type { TasksRepo } from './db/repos/tasks'
+import type { ScriptsRepo } from './db/repos/scripts'
+import { monthOf, type UsageRepo } from './db/repos/usage'
+import type { ScriptService } from './services/scripts'
+import { chooseHookSchema, editScriptSchema, monthSchema, scriptApproveSchema, scriptChangesSchema } from '@shared/ai'
 import { isInside, removeStoredFile, storeRefFile } from './services/ref-files'
 import { KeychainUnavailableError, type Keychain } from './secrets/keychain'
 import { registerSecret, type Logger } from './logger'
@@ -36,6 +40,9 @@ export interface IpcDeps {
   pickFiles: () => Promise<string[]>
   openPath: (path: string) => Promise<void>
   openUrl: (url: string) => Promise<void>
+  scripts: ScriptsRepo
+  scriptService: ScriptService
+  usage: UsageRepo
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -166,7 +173,38 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     [CHANNELS.tasksSetStatus]: (tid, status) => d.tasks.setStatus(id.parse(tid), z.enum(TASK_STATUSES).parse(status)),
     [CHANNELS.tasksRemove]: (tid) => (d.tasks.remove(id.parse(tid)), true as const),
 
-    [CHANNELS.calendarRange]: (q) => d.calendar.range(calendarQuerySchema.parse(q))
+    [CHANNELS.calendarRange]: (q) => d.calendar.range(calendarQuerySchema.parse(q)),
+
+    [CHANNELS.scriptsList]: (cid) => d.scripts.list(id.parse(cid)),
+    [CHANNELS.scriptsGenerate]: async (input) => {
+      const r = await d.scriptService.generate(input as never)
+      d.logger.info('script generated', r.data.id, `v${r.data.version}`)
+      return r
+    },
+    [CHANNELS.scriptsRegenerateSection]: (input) => d.scriptService.regenerateSection(input as never),
+    [CHANNELS.scriptsEdit]: (input) => {
+      const e = editScriptSchema.parse(input)
+      return d.scriptService.edit(e.scriptId, e.body, e.note)
+    },
+    [CHANNELS.scriptsChooseHook]: (input) => {
+      const c = chooseHookSchema.parse(input)
+      return d.scriptService.chooseHook(c.scriptId, c.index)
+    },
+    [CHANNELS.scriptsSendForReview]: (sid) => d.scripts.sendForReview(id.parse(sid)),
+    [CHANNELS.scriptsApprove]: (input) => {
+      const a = scriptApproveSchema.parse(input)
+      const s = d.scripts.approve(a.scriptId, a.approvedBy, a.comments)
+      d.logger.info('script approved', s.id)
+      return s
+    },
+    [CHANNELS.scriptsRequestChanges]: (input) => {
+      const c = scriptChangesSchema.parse(input)
+      return d.scripts.requestChanges(c.scriptId, c.by, c.comments)
+    },
+    [CHANNELS.scriptsApprovals]: (sid) => d.scripts.approvals(id.parse(sid)),
+
+    [CHANNELS.costsSummary]: (month) => d.usage.summary(monthSchema.parse(month)),
+    [CHANNELS.costsBudget]: (cid) => d.usage.budget(id.parse(cid), monthOf(new Date()))
   }
 
   const wrapped: Record<string, Handler> = {}

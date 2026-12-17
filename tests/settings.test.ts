@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSettingsRepo } from '../src/main/db/repos/settings'
 import { memDb } from './helpers'
+import { DEFAULT_MODELS, DEFAULT_PRICES } from '../src/shared/ai'
 
 describe('settings repo', () => {
   it('returns defaults on a fresh database', () => {
@@ -10,8 +11,22 @@ describe('settings repo', () => {
       defaultAspect: '9:16',
       defaultLanguage: 'en',
       onboardingStep: 0,
-      onboardingDone: false
+      onboardingDone: false,
+      aiModels: DEFAULT_MODELS,
+      aiPrices: DEFAULT_PRICES
     })
+  })
+
+  it('saves model and price changes and rejects bad model names', () => {
+    const db = memDb()
+    const repo = createSettingsRepo(db)
+    repo.update({ aiModels: { ...DEFAULT_MODELS, fast: 'claude-sonnet-5-5' } })
+    expect(repo.get().aiModels.fast).toBe('claude-sonnet-5-5')
+    expect(() => repo.update({ aiModels: { ...DEFAULT_MODELS, fast: 'Bad Model!' } })).toThrow()
+    // Defaults are copies, so changing one result never changes the next.
+    const a = repo.get()
+    a.aiPrices['claude-haiku-5-5']!.input = 999
+    expect(repo.get().aiPrices['claude-haiku-5-5']!.input).toBe(DEFAULT_PRICES['claude-haiku-5-5']!.input)
   })
 
   it('persists partial updates', () => {

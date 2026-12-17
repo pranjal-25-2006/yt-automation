@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 2 (this version): CRM, on top of the Phase 1 foundation.**
+Built in phases. **Phase 3 (this version): Claude scripts and cost tracking, on top of the Phase 2 CRM.**
 
 ## Run it
 
@@ -17,6 +17,7 @@ npm install        # also rebuilds native modules (SQLite) for Electron
 npm run dev        # opens the app with hot reload
 npm test           # unit tests (run inside Electron's Node, same as the app)
 npm run typecheck
+npm run eval       # script evals; skipped unless YTA_EVALS=1 and ANTHROPIC_API_KEY are set (paid)
 npm run build && npm start   # production build, then run it
 npm run dist:win   # Windows installer in dist/ (run on Windows)
 ```
@@ -78,6 +79,45 @@ compile, install "Desktop development with C++" from Visual Studio Build Tools a
 
 Database migration `0002_crm` upgrades a Phase 1 database in place and keeps its data.
 
+## Phase 3: what works (Claude core and scripts)
+
+- **Model routing.** Three tiers, set in Settings > Models and prices: Fast (captions, metadata;
+  `claude-haiku-5-5`), Standard (scripts, hooks, research; `claude-sonnet-5-5`) and Strong (animation
+  code only, Phase 8; `claude-opus-5-5`). Each model needs a price row before it can be used.
+- **Prompt caching.** The house voice and the client's brand profile go in the system prompt with cache
+  breakpoints, so repeat calls for the same client read them from cache.
+- **Structured output.** Every call asks for JSON that matches a schema, then checks it with Zod. If the
+  answer is off, Claude gets one retry with the problems listed; a second bad answer saves nothing.
+  Refusals and cut-off answers are reported in plain words. Sonnet and Opus calls send
+  `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`), so a safety refusal is retried on a
+  fallback model by Anthropic.
+- **Usage log and cost.** Every call, retries included, is logged with model, tokens (input, output,
+  cache read and write) and cost in USD and INR, priced from the editable table and the rupee rate.
+- **Budgets.** A client's monthly AI budget warns at 80% and blocks new calls at 100%. A blocked call
+  can be run with "Run anyway", which is logged as an override.
+- **Prompt library.** `prompts/*.md`, versioned: brand voice, script writer (full and one-section mode),
+  hook variants, caption and hashtags. Each lists its input, output schema and two examples.
+- **Scripts.** On a card, "Write script" opens the editor: language (English, Hindi, Hinglish), length
+  (15 to 90 s) and an optional direction. A script has a hook with 3 variants, 2 to 12 beats (on-screen
+  text, voiceover, visual), CTA, caption and hashtags. Pick a hook, edit any field, or rewrite one
+  section with Claude. Every change saves a new version; older versions stay readable.
+- **Claims check.** Lines that promise followers, views, sales multiples, "guaranteed"/"pakka" results
+  or going viral are flagged in the editor before review, in English, Hindi and Hinglish.
+- **Script review.** "Send for review" moves the card to Script review. Approve needs a reviewer name,
+  records the approval and moves the card to Editing. Request changes needs a comment and sends it back
+  to Scripting. The database refuses an approved script without an approval record and refuses edits
+  to an approved script.
+- **AI costs page.** Month picker, budget notices, totals in INR and USD, last 6 months, by client
+  against budget, by kind of work, by video, and the last 20 calls.
+- **Evals.** `evals/briefs.json` has 20 Indian SMB briefs (English, Hindi, Hinglish; Instagram and
+  YouTube; 15 to 60 s). `npm run eval` writes scripts for them and grades length, script language,
+  hooks, on-screen text, hashtags and claims. It calls the paid API, so it runs only with
+  `YTA_EVALS=1 ANTHROPIC_API_KEY=...` set (`YTA_EVALS_LIMIT=3` for a short run). Reports go to
+  `evals/results/`.
+
+Database migration `0003_scripts_ai` adds script sources and change notes, the override flag on usage
+rows, and the script approval triggers. It upgrades a Phase 2 database in place.
+
 ## Data folder
 
 | OS | Location |
@@ -91,10 +131,12 @@ Inside: `yt-automation.sqlite`, `media/`, `renders/`, `exports/`, `logs/`.
 ## Project layout
 
 ```
-src/shared/    pipeline statuses, Zod schemas, IPC types (used by both sides)
-src/main/      Electron main process: db, migrations, repos, keychain, logger, job queue, IPC
+src/shared/    pipeline statuses, Zod schemas, AI schemas, claims check, IPC types (used by both sides)
+src/main/      Electron main process: db, migrations, repos, keychain, logger, job queue, Claude service, IPC
 src/preload/   the window.api bridge
 src/renderer/  React screens: onboarding, pipeline board, clients and client page, calendar, tasks, settings
+prompts/       versioned prompt files
+evals/         20 sample briefs, grader and the eval runner
 tests/         Vitest unit tests
 ```
 
@@ -114,10 +156,20 @@ tests/         Vitest unit tests
   brief, link, file, competitor and task added; three ideas created; a real mouse drag from Idea to
   Scripting; a card approved through the dialog; a drag from Idea to Approved refused; changes requested
   on the approved card; calendar, tasks and client overview checked.
+- Phase 3 tests (with a fake Anthropic API, no paid calls): request shape, cache breakpoints and the
+  fallback header, cost maths, one retry then nothing saved, refusal and cut-off answers, missing key,
+  wrong key, missing price, budget warn/block/override, section rewrites on the right model, versions,
+  the script approval gate and its triggers, cost summary, prompt files, claims check, Phase 2 to 3
+  upgrade and the eval grader. 90 tests in all.
+- Phase 3 in the real app (headless Linux, driven by a script): a Phase 2 database upgraded in place;
+  "Write script with Claude" with no key stops before any call; a script picked a new hook, had a beat
+  edited, got a claims warning for "pakka viral hoga", was fixed, sent for review and approved, and the
+  card moved to Editing; AI costs page and model prices checked.
+- Not yet run: the paid eval against the real API.
 - Not yet verified: Windows Credential Manager, macOS Keychain, and the Windows/macOS installers.
 
 ## Coming next
 
-3 Claude core and scripts · 4 video templates ·
+4 video templates ·
 5 research · 6 posting (manual export, Buffer, Zernio, Meta) · 7 analytics and reports ·
 8 custom animation mode · 9 installers and auto-update.

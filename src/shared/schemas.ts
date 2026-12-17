@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DEFAULT_MODELS, DEFAULT_PRICES, modelsSchema, pricesSchema } from './ai'
 
 export const LANGUAGES = ['en', 'hi', 'hinglish'] as const
 export const languageSchema = z.enum(LANGUAGES)
@@ -44,7 +45,11 @@ const settingsFields = {
   onboardingStep: z.number().int().min(0).max(5),
   onboardingDone: z.boolean(),
   /** Name recorded on approvals. */
-  approverName: z.string().trim().max(80)
+  approverName: z.string().trim().max(80),
+  /** Model per tier. See shared/ai.ts. */
+  aiModels: modelsSchema,
+  /** USD per million tokens, per model. */
+  aiPrices: pricesSchema
 }
 export const settingsSchema = z.object({
   inrPerUsd: settingsFields.inrPerUsd.default(85),
@@ -52,7 +57,9 @@ export const settingsSchema = z.object({
   defaultLanguage: settingsFields.defaultLanguage.default('en'),
   onboardingStep: settingsFields.onboardingStep.default(0),
   onboardingDone: settingsFields.onboardingDone.default(false),
-  approverName: settingsFields.approverName.default('')
+  approverName: settingsFields.approverName.default(''),
+  aiModels: settingsFields.aiModels.default(() => ({ ...DEFAULT_MODELS })),
+  aiPrices: settingsFields.aiPrices.default(() => structuredClone(DEFAULT_PRICES))
 })
 export type Settings = z.infer<typeof settingsSchema>
 /**
