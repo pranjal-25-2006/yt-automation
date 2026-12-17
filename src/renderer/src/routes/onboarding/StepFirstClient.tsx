@@ -9,7 +9,7 @@ export function StepFirstClient({ onBack, onNext }: { onBack: () => void; onNext
         The brand profile feeds every script and caption. Only the name is required now, and you can fill the rest later.
       </p>
       <ClientForm
-        submitLabel="Save and finish"
+        submitLabel="Save and continue"
         onCancel={onBack}
         cancelLabel="Back"
         onSubmit={async (input) => {

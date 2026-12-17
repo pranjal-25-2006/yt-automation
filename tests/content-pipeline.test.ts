@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
-import { memDb, repos } from './helpers'
+import { approvedVideo, memDb, repos } from './helpers'
 
 let db: Database.Database
 let r: ReturnType<typeof repos>
@@ -94,12 +94,15 @@ describe('content pipeline', () => {
   it('keeps the post gate: no scheduled post until approved', () => {
     const a = item()
     const ts = new Date().toISOString()
+    let video: string | null = null
     const post = () =>
-      db.prepare(`INSERT INTO posts (id, content_item_id, status, scheduled_at, created_at, updated_at) VALUES (?, ?, 'scheduled', ?, ?, ?)`)
-        .run(crypto.randomUUID(), a.id, ts, ts, ts)
+      db.prepare(`INSERT INTO posts (id, content_item_id, video_id, status, scheduled_at, created_at, updated_at) VALUES (?, ?, ?, 'scheduled', ?, ?, ?)`)
+        .run(crypto.randomUUID(), a.id, video, ts, ts, ts)
     toReview(a.id)
     expect(post).toThrow(/APPROVAL_REQUIRED/)
     r.content.approve({ id: a.id, approvedBy: 'P' })
+    expect(post).toThrow(/APPROVAL_REQUIRED/)
+    video = approvedVideo(db, a.id)
     expect(post).not.toThrow()
   })
 

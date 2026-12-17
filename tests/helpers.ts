@@ -21,6 +21,13 @@ import { startMediaServer, type MediaServer } from '../src/main/video/media-serv
 import { join } from 'node:path'
 import { createResearchRepo } from '../src/main/db/repos/research'
 import { createResearchService } from '../src/main/services/research'
+import { createPostsRepo } from '../src/main/db/repos/posts'
+import { createPostingService } from '../src/main/services/posting'
+import { createManualProvider } from '../src/main/posting/manual'
+import { createBufferProvider } from '../src/main/posting/buffer'
+import { createZernioProvider } from '../src/main/posting/zernio'
+import { createMetaProvider } from '../src/main/posting/meta'
+import { createKeychain, memoryBackend, type Keychain } from '../src/main/secrets/keychain'
 
 export const memDb = () => openDatabase(':memory:')
 
@@ -82,8 +89,10 @@ export function crmDeps(db: Database.Database, mediaDir: string) {
   const r = repos(db)
   const ai = aiStack(db, { key: null })
   const video = videoStack(db, join(mediaDir, '..'), { key: null })
+  const posting = postingStack(db, join(mediaDir, '..'))
   return {
     video,
+    posting,
     opened,
     toPick,
     deps: {
@@ -107,9 +116,50 @@ export function crmDeps(db: Database.Database, mediaDir: string) {
       transaction: <T>(fn: () => T): T => db.transaction(fn)(),
       showInFolder: (p: string) => void opened.push(`folder:${p}`),
       research: ai.research,
-      researchService: ai.researchService
+      researchService: ai.researchService,
+      posting: posting.service
     }
   }
+}
+
+const noNetwork = async (): Promise<Response> => {
+  throw new Error('network disabled in tests')
+}
+
+/** Posting service with fake fetches per provider and instant waits. No request leaves the machine. */
+export function postingStack(
+  db: Database.Database,
+  root: string,
+  opts: { buffer?: typeof fetch; zernio?: typeof fetch; meta?: typeof fetch; now?: () => Date; keychain?: Keychain } = {}
+) {
+  const r = repos(db)
+  const posts = createPostsRepo(db)
+  const keychain = opts.keychain ?? createKeychain(memoryBackend())
+  const sleep = async () => {}
+  const shown: string[] = []
+  const rendersDir = join(root, 'renders')
+  const exportsDir = join(root, 'exports')
+  const service = createPostingService({
+    posts,
+    content: r.content,
+    videos: r.videos,
+    scripts: r.scripts,
+    clients: r.clients,
+    keychain,
+    logger: createLogger(),
+    providers: {
+      manual: createManualProvider(exportsDir),
+      buffer: createBufferProvider({ fetch: opts.buffer ?? noNetwork, sleep }),
+      zernio: createZernioProvider({ fetch: opts.zernio ?? noNetwork, sleep }),
+      meta: createMetaProvider({ fetch: opts.meta ?? noNetwork, sleep, version: () => 'v26.0', pollMs: 1 })
+    },
+    transaction: <T>(fn: () => T): T => db.transaction(fn)(),
+    rendersDir,
+    exportsDir,
+    now: opts.now,
+    showInFolder: (p) => void shown.push(p)
+  })
+  return { ...r, posts, keychain, service, rendersDir, exportsDir, shown }
 }
 
 /**
@@ -156,4 +206,21 @@ export function videoStack(
       if (server) (await server).close()
     }
   }
+}
+
+/** Adds a rendered video version to a card and records its approval, straight in SQL. Returns the video id. */
+export function approvedVideo(db: Database.Database, itemId: string, filePath = '/renders/v1.mp4'): string {
+  const ts = new Date().toISOString()
+  const id = crypto.randomUUID()
+  const version = ((db.prepare('SELECT MAX(version) AS v FROM videos WHERE content_item_id=?').get(itemId) as { v: number | null }).v ?? 0) + 1
+  db.prepare(
+    `INSERT INTO videos (id, content_item_id, version, mode, file_path, status, duration_s, size_bytes, created_at, updated_at)
+     VALUES (?, ?, ?, 'template', ?, 'ready', 6, 1000, ?, ?)`
+  ).run(id, itemId, version, filePath, ts, ts)
+  db.prepare(
+    `INSERT INTO approvals (id, entity_type, entity_id, decision, approved_by, created_at, updated_at)
+     VALUES (?, 'video', ?, 'approved', 'Pranjal', ?, ?)`
+  ).run(crypto.randomUUID(), id, ts, ts)
+  db.prepare(`UPDATE videos SET status='approved' WHERE id=?`).run(id)
+  return id
 }

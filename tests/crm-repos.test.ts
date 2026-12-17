@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
-import { memDb, repos } from './helpers'
+import { approvedVideo, memDb, repos } from './helpers'
 
 let db: Database.Database
 let r: ReturnType<typeof repos>
@@ -101,8 +101,8 @@ describe('calendar', () => {
     r.content.move({ id: item.id, status: 'video_review', index: 0 })
     r.content.approve({ id: item.id, approvedBy: 'P' })
     const at = new Date(2026, 11, 22, 19, 0).toISOString() // 7 PM local
-    db.prepare(`INSERT INTO posts (id, content_item_id, status, scheduled_at, created_at, updated_at) VALUES ('p1', ?, 'scheduled', ?, ?, ?)`)
-      .run(item.id, at, at, at)
+    db.prepare(`INSERT INTO posts (id, content_item_id, video_id, status, scheduled_at, created_at, updated_at) VALUES ('p1', ?, ?, 'scheduled', ?, ?, ?)`)
+      .run(item.id, approvedVideo(db, item.id), at, at, at)
 
     const all = r.calendar.range({ from: '2026-12-01', to: '2026-12-31' })
     expect(all.map((e) => `${e.date} ${e.kind} ${e.title}`)).toEqual([

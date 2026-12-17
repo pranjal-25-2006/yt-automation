@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 5 (this version): research notes from references, competitors and the Meta Ad Library, on top of Phase 4.**
+Built in phases. **Phase 6 (this version): scheduling approved videos through Buffer, Zernio, the client's own Meta app, or a manual export folder, on top of Phase 5.**
 
 ## Run it
 
@@ -185,6 +185,56 @@ render state, and the video approval triggers. It upgrades a Phase 3 database in
 Database migration `0005_research` adds title, structured data, sources and focus to research notes,
 and a `library_ads` table. It upgrades a Phase 4 database in place; older plain notes still show.
 
+## Phase 6: what works (posting)
+
+- **Only approved content can be scheduled.** The Post section appears on a card once it is Approved.
+  It schedules the approved video version, nothing else. The database checks this again on every write:
+  a scheduled post must point at an approved video of the same card, and once scheduled its video,
+  caption and destination cannot be changed (cancel and schedule again). No setting skips this.
+- **Schedule post** opens a form with the caption and hashtags from the approved script, the
+  destination and a date and time in IST (default: tomorrow 7 PM). "Review" shows exactly what goes out,
+  where and when; only the button on that screen sends it. Your name is recorded as who scheduled it.
+- **Destinations.** Each client connects their own account on the client's **Posting** tab (or in setup
+  step 3): paste the key, the app checks it with the provider, keeps it in the OS keychain only, lists
+  the channels, and you tick which ones may be used.
+  - **Buffer** (GraphQL API, personal key): the video is uploaded to Buffer, then the post is created
+    with Buffer's custom-scheduled mode, so Buffer posts it even if the laptop is off. At least
+    5 minutes ahead.
+  - **Zernio** (v2 API): upload, then a scheduled post with the IST offset. Zernio posts it, laptop on
+    or off. Cancelling deletes it at Zernio too. At least 5 minutes ahead.
+  - **Meta, own app** (Graph API with a token from the client's own approved Meta app): Instagram Reels
+    and Facebook Page Reels. Meta has no scheduling-ahead call for these, so the app posts at the time
+    itself, **only while it is open**. A post more than 6 hours late is marked missed, never posted late.
+  - **Manual export**: no account needed. A folder in `exports/<client>/` with `video-vN.mp4`,
+    `caption.txt` and `schedule.txt` (IST time). Post it by hand, then press "Mark as posted" and paste
+    the link if you like.
+- **Following posts.** Each post shows its status (Scheduled, Posted, Failed, Cancelled), when, which
+  video version and who scheduled it. "Check status" asks the provider; the app also checks overdue
+  Buffer and Zernio posts every 10 minutes while open. "Numbers" shows Buffer or Zernio metrics for a
+  posted item. The card moves to Scheduled, then Posted, on its own; cancelling puts it back to Approved.
+- A post that was being sent when the app closed is marked failed with a note to check the provider
+  first, so nothing is posted twice.
+- Outbound calls go only to api.buffer.com, uploads.buffer.com, api.zernio.com (plus the storage address
+  Zernio returns for the upload), graph.facebook.com and rupload.facebook.com, over https.
+
+**Not available, checked against the providers' docs in December 2026:**
+
+- **Meta:** no documented way to schedule a Reel ahead through the publishing API. The app must be
+  open at the time. Needed permissions on the client's app: `instagram_basic`,
+  `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`. Limits:
+  100 Instagram posts and 30 Page Reels per 24 hours. Post numbers come with Phase 7.
+- **Buffer:** the reference does not list the fields for deleting a post or the post status values, so
+  the app does not delete Buffer posts: delete it in Buffer, then confirm "Cancel" here. Keys made before
+  3 Dec 2026 lack the upload scopes; make a new key. One upload is capped at 100 MB in the app. Metrics
+  need a personal key and show about a day after posting.
+- **Zernio:** the uploaded video gets a public link at Zernio so the networks can fetch it. The free
+  plan covers 2 accounts.
+- None of the three was called for real from the build machine; all are tested against fake APIs.
+
+Database migration `0006_posting` adds `posting_connections`, links channels to a connection, and adds
+platform, time zone, who scheduled it, provider status, link, export folder and error to posts. It
+upgrades a Phase 5 database in place.
+
 ## Data folder
 
 | OS | Location |
@@ -254,6 +304,15 @@ tests/         Vitest unit tests
   client's material, bad output saved as nothing, budget block and override, gap to idea, research in
   script requests, old notes, the prompt's examples against the schema, and the research IPC calls.
   123 tests in all.
+- Phase 6 tests (fake Buffer, Zernio and Meta APIs): IST conversion, the host allowlist, Buffer's
+  GraphQL calls, tus upload headers, asset wait, the 100 MB refusal and status/metrics; Zernio's
+  idempotency keys, upload address, completion retry, IST offset and delete; Meta's Instagram and Page
+  Reel flows with the right tokens and no made-up upload address; manual export files; the database gate
+  (no video, another card's video, frozen once scheduled); the schedule gates (approval, confirm, name,
+  lead times, renders folder, another client's account, switched-off channel); keys only in the
+  keychain; Meta due-time publishing once only and missed posts; interrupted sends; cancel rules; and
+  the posting IPC. 150 tests in all.
+- Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
 - Not yet run: a real Ad Library search (needs your Meta token; tested with a fake API).
 - Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
   a stand-in). The first real run will be on your laptop.
@@ -262,5 +321,5 @@ tests/         Vitest unit tests
 
 ## Coming next
 
-6 posting (manual export, Buffer, Zernio, Meta) · 7 analytics and reports ·
+7 analytics and reports ·
 8 custom animation mode · 9 installers and auto-update.

@@ -3,18 +3,19 @@ import type { Settings } from '@shared/schemas'
 import { api, unwrap } from '../../lib/api'
 import { StepApiKey } from './StepApiKey'
 import { StepFirstClient } from './StepFirstClient'
+import { StepPosting } from './StepPosting'
 import { VideoEngine } from '../../components/VideoEngine'
 
 const STEPS = [
   { title: 'Anthropic API key', ready: true },
   { title: 'First client', ready: true },
-  { title: 'Posting provider', ready: false },
+  { title: 'Posting provider', ready: true },
   { title: 'Meta analytics', ready: false },
   { title: 'Sample render', ready: true }
 ]
 
 export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (s: Settings) => void }) {
-  const [step, setStep] = useState(settings.onboardingStep >= 4 ? 4 : Math.min(settings.onboardingStep, 1))
+  const [step, setStep] = useState(settings.onboardingStep >= 4 ? 4 : Math.min(settings.onboardingStep, 2))
   const [hasKey, setHasKey] = useState(false)
 
   useEffect(() => {
@@ -56,14 +57,15 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
       </ol>
       <section className="card onboarding-card">
         {step === 0 && <StepApiKey onNext={() => go(1)} />}
-        {step === 1 && <StepFirstClient onBack={() => go(0)} onNext={() => go(4)} />}
+        {step === 1 && <StepFirstClient onBack={() => go(0)} onNext={() => go(2)} />}
+        {step === 2 && <StepPosting onBack={() => go(1)} onNext={() => go(4)} />}
         {step === 4 && (
           <div className="stack">
             <h2>Check that videos render on this laptop</h2>
             <p className="muted">This renders a 3-second sample with the built-in templates and ffmpeg. Nothing leaves the laptop.</p>
             <VideoEngine compact />
             <div className="row">
-              <button className="btn ghost" onClick={() => go(1)}>Back</button>
+              <button className="btn ghost" onClick={() => go(2)}>Back</button>
               <span className="grow" />
               <button className="btn" onClick={finish}>Finish</button>
             </div>

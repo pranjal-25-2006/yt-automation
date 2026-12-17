@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type Database from 'better-sqlite3'
-import { memDb } from './helpers'
+import { approvedVideo, memDb } from './helpers'
 
 const ts = '2026-12-17T00:00:00.000Z'
 let db: Database.Database
@@ -17,10 +17,10 @@ const approve = () =>
        VALUES (?, 'content_item', ?, 'approved', 'Pranjal', ?, ?)`
     )
     .run(randomUUID(), itemId, ts, ts)
-const insertPost = (status: string) =>
+const insertPost = (status: string, videoId: string | null = null) =>
   db
-    .prepare(`INSERT INTO posts (id, content_item_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`)
-    .run(randomUUID(), itemId, status, ts, ts)
+    .prepare(`INSERT INTO posts (id, content_item_id, video_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(randomUUID(), itemId, videoId, status, ts, ts)
 
 beforeEach(() => {
   db = memDb()
@@ -60,10 +60,13 @@ describe('approval gate (database level)', () => {
     ).toThrow(/APPROVAL_REQUIRED/)
   })
 
-  it('allows scheduling once an approval is recorded', () => {
+  it('allows scheduling once the card and an approved video version are recorded', () => {
     approve()
     setStatus('approved')
-    expect(() => insertPost('scheduled')).not.toThrow()
+    // Card approval alone is not enough: the post must point at an approved video of this card.
+    expect(() => insertPost('scheduled')).toThrow(/APPROVAL_REQUIRED/)
+    const video = approvedVideo(db, itemId)
+    expect(() => insertPost('scheduled', video)).not.toThrow()
   })
 
   it('does not accept a changes_requested record as approval', () => {

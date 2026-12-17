@@ -11,6 +11,7 @@ import { ScriptEditor } from './ScriptEditor'
 import type { ScriptVersion } from '@shared/ai'
 import { TaskQuickAdd } from './TaskQuickAdd'
 import { VideoEditor } from './VideoEditor'
+import { PostPanel } from './PostPanel'
 import { TEMPLATE_INFO, type VideoVersion } from '@shared/templates'
 
 interface Props {
@@ -167,7 +168,7 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
         {canApprove && inReview && (
           <p className="tiny">Approving locks video v{inReview.version} ({inReview.fileName}).</p>
         )}
-        {item.status === 'approved' && <div className="notice ok">Approved. Posting comes in Phase 6.</div>}
+        {item.status === 'approved' && <div className="notice ok">Approved. Schedule it in the Post section below.</div>}
         {item.status === 'script_review' && scripts.length > 0 && <p className="muted tiny">Approve or send back the script from the script window.</p>}
         {!canApprove && !canRequest && item.status !== 'script_review' && item.status !== 'approved' && (
           <p className="muted tiny">Scripts are reviewed in the script window. Videos are approved here from Video review.</p>
@@ -187,6 +188,10 @@ export function CardPanel({ item: initial, clients, settings, onSettings, onChan
           </ul>
         )}
       </section>
+
+      {['approved', 'scheduled', 'published', 'reported'].includes(item.status) && (
+        <PostPanel item={item} settings={settings} onSettings={onSettings} onChanged={() => { load(); onChanged() }} />
+      )}
 
       <section className="stack">
         <h3>Tasks</h3>

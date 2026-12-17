@@ -116,6 +116,22 @@ const api: RendererApi = {
     removeAd: (id) => call(CHANNELS.researchRemoveAd, id),
     testMeta: () => call(CHANNELS.researchTestMeta),
     openAd: (id) => call(CHANNELS.researchOpenAd, id)
+  },
+  posting: {
+    connections: (clientId) => call(CHANNELS.postingConnections, clientId),
+    connect: (input) => call(CHANNELS.postingConnect, input),
+    refreshChannels: (id) => call(CHANNELS.postingRefreshChannels, id),
+    removeConnection: (id) => call(CHANNELS.postingRemoveConnection, id),
+    setAccountEnabled: (id, enabled) => call(CHANNELS.postingSetAccountEnabled, id, enabled),
+    context: (itemId) => call(CHANNELS.postingContext, itemId),
+    schedule: (input) => call(CHANNELS.postingSchedule, input),
+    refresh: (id) => call(CHANNELS.postingRefresh, id),
+    cancel: (id, deletedAtProvider) => call(CHANNELS.postingCancel, id, deletedAtProvider),
+    markPosted: (id, url) => call(CHANNELS.postingMarkPosted, id, url),
+    metrics: (id) => call(CHANNELS.postingMetrics, id),
+    showExport: (id) => call(CHANNELS.postingShowExport, id),
+    openPublished: (id) => call(CHANNELS.postingOpenPublished, id),
+    list: (clientId) => call(CHANNELS.postingList, clientId)
   }
 }
 

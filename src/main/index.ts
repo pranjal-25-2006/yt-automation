@@ -26,6 +26,12 @@ import { startMediaServer, type MediaServer } from './video/media-server'
 import { loadWhisperDeps } from './video/whisper'
 import { createResearchRepo } from './db/repos/research'
 import { createResearchService } from './services/research'
+import { createPostsRepo } from './db/repos/posts'
+import { createPostingService } from './services/posting'
+import { createManualProvider } from './posting/manual'
+import { createBufferProvider } from './posting/buffer'
+import { createZernioProvider } from './posting/zernio'
+import { createMetaProvider } from './posting/meta'
 
 const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
 
@@ -147,6 +153,33 @@ app.whenReady().then(async () => {
     whisperDeps: loadWhisperDeps
   })
   videoService.recoverStuck()
+
+  // ---- posting (Phase 6) ----
+  const posting = createPostingService({
+    posts: createPostsRepo(db),
+    content,
+    videos,
+    scripts,
+    clients,
+    keychain,
+    logger,
+    providers: {
+      manual: createManualProvider(paths.exports),
+      buffer: createBufferProvider(),
+      zernio: createZernioProvider(),
+      meta: createMetaProvider({ version: () => settings.get().metaGraphVersion })
+    },
+    transaction: (fn) => db.transaction(fn)(),
+    rendersDir: paths.renders,
+    exportsDir: paths.exports,
+    showInFolder: (p) => shell.showItemInFolder(p)
+  })
+  const interrupted = posting.recoverInterrupted()
+  if (interrupted) logger.warn('posts interrupted by the last close', interrupted)
+  // Meta posts go out at their time only while the app is open; provider-held posts are checked after their time.
+  const postingTimer = setInterval(() => {
+    posting.tick().catch((err) => logger.error('posting tick', err))
+  }, 30_000)
   // Start the queue only once every job type has its handler.
   jobs.start()
 
@@ -192,7 +225,8 @@ app.whenReady().then(async () => {
     transaction: (fn) => db.transaction(fn)(),
     showInFolder: (p) => shell.showItemInFolder(p),
     research,
-    researchService
+    researchService,
+    posting
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {
@@ -218,6 +252,7 @@ app.whenReady().then(async () => {
   }
 
   app.on('before-quit', () => {
+    clearInterval(postingTimer)
     jobs.stop()
     void mediaServer?.then((m) => m.close())
     db.close()

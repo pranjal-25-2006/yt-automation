@@ -1,5 +1,14 @@
 import { secretNameSchema, type SecretName } from '@shared/schemas'
 
+/** Keychain names for a client's posting keys: one per posting connection. */
+export const postingRefSchema = {
+  parse(ref: string): string {
+    if (!/^posting_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ref)) throw new Error('Bad keychain reference')
+    return ref
+  }
+}
+export const postingRef = (connectionId: string) => postingRefSchema.parse(`posting_${connectionId}`)
+
 /** Service name under which every secret is stored in the OS keychain. */
 export const KEYCHAIN_SERVICE = 'yt-automation'
 
@@ -72,6 +81,21 @@ export function createKeychain(backend: SecretBackend, service = KEYCHAIN_SERVIC
     remove(name: SecretName): boolean {
       const n = secretNameSchema.parse(name)
       return wrap(() => backend.delete(service, n))
+    },
+    /** A client's posting key, stored under its connection's reference. */
+    getRef(ref: string): string | null {
+      const r = postingRefSchema.parse(ref)
+      return wrap(() => backend.get(service, r))
+    },
+    setRef(ref: string, value: string): void {
+      const r = postingRefSchema.parse(ref)
+      const v = value.trim()
+      if (!v) throw new Error('Empty secret')
+      wrap(() => backend.set(service, r, v))
+    },
+    removeRef(ref: string): boolean {
+      const r = postingRefSchema.parse(ref)
+      return wrap(() => backend.delete(service, r))
     },
     /** True when a write and read round-trip works on this machine. */
     available(): boolean {

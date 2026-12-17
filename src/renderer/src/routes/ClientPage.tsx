@@ -6,10 +6,11 @@ import { ClientForm } from '../components/ClientForm'
 import { ErrorNote } from '../components/Modal'
 import { TaskQuickAdd } from '../components/TaskQuickAdd'
 import { ResearchPanel } from '../components/ResearchPanel'
+import { PostingConnections } from '../components/PostingConnections'
 import { api, unwrap } from '../lib/api'
 import { blank, dueTone, shortDate, splitList } from '../lib/format'
 
-const TABS = ['Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Tasks'] as const
+const TABS = ['Overview', 'Briefs', 'References', 'Competitors', 'Research', 'Content', 'Posting', 'Tasks'] as const
 type Tab = (typeof TABS)[number]
 const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
@@ -49,6 +50,7 @@ export function ClientPage({ clientId, onBack, onOpenBoard }: { clientId: string
       {tab === 'Competitors' && <Competitors clientId={client.id} />}
       {tab === 'Research' && <ResearchPanel clientId={client.id} onGoTo={setTab} />}
       {tab === 'Content' && <ContentList clientId={client.id} onOpenBoard={() => onOpenBoard(client.id)} />}
+      {tab === 'Posting' && <PostingConnections clientId={client.id} />}
       {tab === 'Tasks' && <ClientTasks clientId={client.id} />}
     </div>
   )

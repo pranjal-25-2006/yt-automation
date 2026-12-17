@@ -27,6 +27,7 @@ import { KeychainUnavailableError, type Keychain } from './secrets/keychain'
 import type { ResearchRepo } from './db/repos/research'
 import type { ResearchService } from './services/research'
 import { registerSecret, type Logger } from './logger'
+import type { PostingService } from './services/posting'
 
 export interface IpcDeps {
   clients: ClientsRepo
@@ -59,6 +60,7 @@ export interface IpcDeps {
   showInFolder: (path: string) => void
   research: ResearchRepo
   researchService: ResearchService
+  posting: PostingService
 }
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
@@ -310,6 +312,25 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
       await d.openUrl(ad.libraryUrl)
       return true as const
     },
+    [CHANNELS.postingConnections]: (cid) => d.posting.connections(id.parse(cid)),
+    [CHANNELS.postingConnect]: (input) => d.posting.connect(input),
+    [CHANNELS.postingRefreshChannels]: (cid) => d.posting.refreshChannels(id.parse(cid)),
+    [CHANNELS.postingRemoveConnection]: (cid) => (d.posting.removeConnection(id.parse(cid)), true as const),
+    [CHANNELS.postingSetAccountEnabled]: (aid, enabled) => d.posting.setAccountEnabled(id.parse(aid), z.boolean().parse(enabled)),
+    [CHANNELS.postingContext]: (iid) => d.posting.context(id.parse(iid)),
+    [CHANNELS.postingSchedule]: (input) => d.posting.schedule(input),
+    [CHANNELS.postingRefresh]: (pid) => d.posting.refresh(id.parse(pid)),
+    [CHANNELS.postingCancel]: (pid, deleted) => d.posting.cancel(id.parse(pid), z.boolean().optional().parse(deleted ?? undefined) ?? false),
+    [CHANNELS.postingMarkPosted]: (pid, url) => d.posting.markPosted(id.parse(pid), z.string().max(500).nullable().optional().parse(url ?? null)),
+    [CHANNELS.postingMetrics]: (pid) => d.posting.metrics(id.parse(pid)),
+    [CHANNELS.postingShowExport]: (pid) => (d.posting.showExport(id.parse(pid)), true as const),
+    [CHANNELS.postingOpenPublished]: async (pid) => {
+      const post = d.posting.get(id.parse(pid))
+      if (!post?.publishedUrl || !post.publishedUrl.startsWith('https://')) throw new Error('No link for this post')
+      await d.openUrl(post.publishedUrl)
+      return true as const
+    },
+    [CHANNELS.postingList]: (cid) => d.posting.listForClient(id.parse(cid)),
     [CHANNELS.jobsGet]: (jid) => {
       const j = d.jobs.get(z.string().min(1).max(100).parse(jid))
       return j ? { id: j.id, type: j.type, status: j.status, error: j.error ?? null } : null

@@ -6,6 +6,9 @@ import type {
 } from './crm'
 import type { AiResult, BudgetStatus, CostSummary, EditScriptInput, GenerateScriptInput, RegenerateSectionInput, ScriptVersion } from './ai'
 import type { AdSearchInput, AdSearchResult, LibraryAd, MakeNoteInput, ResearchNote } from './research'
+import type {
+  ConnectionInput, PostingAccount, PostingConnection, PostingContext, PostMetricsResult, PostRecord, SchedulePostInput
+} from './posting'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
 
 export interface CaptionTrackInfo {
@@ -184,6 +187,26 @@ export interface RendererApi {
     testMeta(): Promise<Result<{ ok: true; found: number }>>
     openAd(adId: string): Promise<Result<true>>
   }
+  posting: {
+    /** A client's posting connections, each with its channels. */
+    connections(clientId: string): Promise<Result<Array<PostingConnection & { accounts: PostingAccount[] }>>>
+    /** Checks the key with the provider, keeps it in the keychain and lists the channels. */
+    connect(input: ConnectionInput): Promise<Result<PostingConnection & { accounts: PostingAccount[] }>>
+    refreshChannels(connectionId: string): Promise<Result<PostingAccount[]>>
+    removeConnection(connectionId: string): Promise<Result<true>>
+    setAccountEnabled(accountId: string, enabled: boolean): Promise<Result<PostingAccount>>
+    /** Everything the Post section of a card needs. */
+    context(contentItemId: string): Promise<Result<PostingContext>>
+    /** The explicit schedule click. Only approved cards with an approved video pass. */
+    schedule(input: SchedulePostInput): Promise<Result<PostRecord>>
+    refresh(postId: string): Promise<Result<PostRecord>>
+    cancel(postId: string, deletedAtProvider?: boolean): Promise<Result<PostRecord>>
+    markPosted(postId: string, url?: string | null): Promise<Result<PostRecord>>
+    metrics(postId: string): Promise<Result<PostMetricsResult>>
+    showExport(postId: string): Promise<Result<true>>
+    openPublished(postId: string): Promise<Result<true>>
+    list(clientId: string): Promise<Result<PostRecord[]>>
+  }
 }
 
 export const CHANNELS = {
@@ -271,5 +294,19 @@ export const CHANNELS = {
   researchSetAdIncluded: 'research:setAdIncluded',
   researchRemoveAd: 'research:removeAd',
   researchTestMeta: 'research:testMeta',
-  researchOpenAd: 'research:openAd'
+  researchOpenAd: 'research:openAd',
+  postingConnections: 'posting:connections',
+  postingConnect: 'posting:connect',
+  postingRefreshChannels: 'posting:refreshChannels',
+  postingRemoveConnection: 'posting:removeConnection',
+  postingSetAccountEnabled: 'posting:setAccountEnabled',
+  postingContext: 'posting:context',
+  postingSchedule: 'posting:schedule',
+  postingRefresh: 'posting:refresh',
+  postingCancel: 'posting:cancel',
+  postingMarkPosted: 'posting:markPosted',
+  postingMetrics: 'posting:metrics',
+  postingShowExport: 'posting:showExport',
+  postingOpenPublished: 'posting:openPublished',
+  postingList: 'posting:list'
 } as const

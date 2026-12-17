@@ -1,7 +1,7 @@
 {
   "name": "yt-automation",
   "productName": "yt automation",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Local-first content pipeline: CRM, scripts, video, approvals, posting, analytics.",
   "private": true,
   "main": "./out/main/index.js",
