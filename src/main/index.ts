@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, ipcMain, session, shell } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { delimiter, join } from 'node:path'
 import { openDatabase } from './db/connection'
 import { createClientsRepo } from './db/repos/clients'
@@ -47,6 +48,9 @@ import { createZernioProvider } from './posting/zernio'
 import { createMetaProvider } from './posting/meta'
 import { createAnalyticsRepo } from './db/repos/analytics'
 import { createAnalyticsService } from './services/analytics'
+import { createCrashLog, installCrashHandlers } from './crash'
+import { createUpdater, UPDATE_CHECK_EVERY_MS } from './updater'
+import { UPDATES_CHANGED } from '@shared/ipc'
 
 const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
 
@@ -54,6 +58,15 @@ const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
 if (process.env.YTA_DATA_DIR) app.setPath('userData', process.env.YTA_DATA_DIR)
 
 let win: BrowserWindow | null = null
+
+// Phase 10: crash logs, set up before anything else so early errors are caught too.
+const paths = resolvePaths(app.getPath('userData'))
+const logger = createLogger(paths.logFile)
+const crash = createCrashLog({ dir: paths.crashes, version: app.getVersion(), platform: `${process.platform} ${process.arch}` })
+installCrashHandlers({ process, app, crash, logger })
+// Native crashes (the app itself, the GPU or a helper) leave a minidump on this computer only.
+app.setPath('crashDumps', join(paths.crashes, 'dumps'))
+crashReporter.start({ uploadToServer: false, submitURL: '', compress: true })
 
 function createWindow(): BrowserWindow {
   const w = new BrowserWindow({
@@ -91,8 +104,6 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(async () => {
-  const paths = resolvePaths(app.getPath('userData'))
-  const logger = createLogger(paths.logFile)
   logger.info('starting', app.getVersion(), process.platform)
 
   // Block every permission request (camera, mic, notifications...) until a feature needs one.
@@ -329,6 +340,24 @@ app.whenReady().then(async () => {
     }
   }, 60_000)
 
+  // Phase 10: app updates. Looks for a newer version on its own when allowed, but never downloads
+  // or installs without a press in Settings.
+  autoUpdater.logger = { info: (m: unknown) => logger.info('updater', m), warn: (m: unknown) => logger.warn('updater', m), error: (m: unknown) => logger.error('updater', m), debug: () => undefined }
+  const updater = createUpdater({
+    load: () => autoUpdater,
+    logger,
+    currentVersion: app.getVersion(),
+    isPackaged: app.isPackaged,
+    onChange: (s) => {
+      if (win && !win.isDestroyed()) win.webContents.send(UPDATES_CHANGED, s)
+    }
+  })
+  const autoCheck = () => {
+    if (settings.get().autoCheckUpdates) void updater.check()
+  }
+  const updateFirst = setTimeout(autoCheck, 30_000)
+  const updateTimer = setInterval(autoCheck, UPDATE_CHECK_EVERY_MS)
+
   // Start the queue only once every job type has its handler.
   jobs.start()
 
@@ -382,7 +411,10 @@ app.whenReady().then(async () => {
     week,
     dashboard,
     analytics,
-    animations: animationService
+    animations: animationService,
+    crash,
+    updater,
+    logsDir: paths.logs
   })
   for (const [channel, fn] of Object.entries(handlers)) {
     ipcMain.handle(channel, (event, ...args) => {
@@ -413,6 +445,8 @@ app.whenReady().then(async () => {
     clearInterval(dashboardTimer)
     clearTimeout(analyticsFirst)
     clearInterval(analyticsTimer)
+    clearTimeout(updateFirst)
+    clearInterval(updateTimer)
     jobs.stop()
     void mediaServer?.then((m) => m.close())
     db.close()

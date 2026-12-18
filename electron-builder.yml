@@ -1,5 +1,7 @@
 appId: com.ytautomation.app
 productName: yt automation
+copyright: Copyright © 2026 Pranjal Gupta
+artifactName: yt-automation-${version}-${os}-${arch}.${ext}
 directories:
   buildResources: build
   output: dist
@@ -27,12 +29,49 @@ extraResources:
   # The locked-down page that runs custom animation code (Phase 9).
   - from: resources/animation-bundle
     to: animation-bundle
+# App updates (Phase 10). The installed app reads the newest release from this public,
+# releases-only repo. The source code stays in the private repo. Upload with
+# `GH_TOKEN=... npm run release:win` (or release:mac). Nothing is uploaded by a normal build.
+publish:
+  provider: github
+  owner: pranjal-25-2006
+  repo: yt-automation-releases
+  releaseType: release
 win:
-  target: nsis
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+  # Unsigned for now. Windows SmartScreen shows "More info, Run anyway" until a code-signing
+  # certificate is added (see README, Packaging).
 nsis:
   oneClick: false
+  perMachine: false
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: yt automation
+  # Uninstalling keeps the data folder (clients, videos, database). Delete it by hand if you want.
+  deleteAppDataOnUninstall: false
+  artifactName: yt-automation-Setup-${version}.${ext}
 mac:
-  target: dmg
+  icon: build/icon.png
   category: public.app-category.productivity
+  # dmg to install; zip is what the updater downloads on macOS.
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+    - target: zip
+      arch: [x64, arm64]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+dmg:
+  title: yt automation ${version}
+linux:
+  # Not a supported target for clients. Used to test the packaged app on a Linux machine.
+  icon: build/icon.png
+  target: AppImage
+  category: Office
 npmRebuild: true

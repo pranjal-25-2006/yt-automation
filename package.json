@@ -1,7 +1,7 @@
 {
   "name": "yt-automation",
   "productName": "yt automation",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "Local-first content pipeline: CRM, scripts, video, approvals, posting, analytics.",
   "private": true,
   "main": "./out/main/index.js",
@@ -15,10 +15,13 @@
     "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
     "rebuild": "electron-builder install-app-deps",
     "postinstall": "electron-builder install-app-deps",
-    "dist:win": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
     "eval": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --config vitest.evals.config.ts",
-    "test:render": "cross-env YTA_RENDER_TESTS=1 ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run tests/video.test.ts -t \"real renders\""
+    "test:render": "cross-env YTA_RENDER_TESTS=1 ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run tests/video.test.ts -t \"real renders\"",
+    "dist:dir": "npm run build && electron-builder --dir --publish never",
+    "release:win": "npm run build && electron-builder --win --publish always",
+    "release:mac": "npm run build && electron-builder --mac --publish always"
   },
   "devDependencies": {
     "@remotion/bundler": "4.0.550",
@@ -46,6 +49,7 @@
     "acorn": "^8.19.2",
     "better-sqlite3": "^13.2.0",
     "cross-spawn": "^7.0.6",
+    "electron-updater": "^6.8.11",
     "esbuild": "0.28.1",
     "ffmpeg-static": "5.3.0",
     "react": "^19.3.1",
@@ -53,5 +57,8 @@
     "remotion": "4.0.550",
     "typescript": "^7.0.2",
     "zod": "^4.6.7"
+  },
+  "author": {
+    "name": "Pranjal Gupta"
   }
 }

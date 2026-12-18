@@ -12,6 +12,7 @@ import type {
 } from './posting'
 import type { Aspect, CaptionWord, EngineStatus, MediaAsset, RenderInput, TemplateId, VideoVersion, WhisperModel } from './templates'
 import type { AnalyticsOverview, ManualMetricsInput, MonthlyReport, MonthlyStats, OverviewInput, RefreshResult, Snapshot, WriteReportInput } from './analytics'
+import type { CrashSummary, UpdateState } from './updates'
 import type { Animation, FromTemplateInput, ReviseAnimationInput, WriteAnimationInput } from './animation'
 import type { ApproveScriptsInput, ApproveWeekInput, ClientStyle, LearnStyleInput, PipelineRun, StartRunInput, StyleInput, WeekOverview, WeekResult } from './runs'
 
@@ -55,6 +56,12 @@ export interface ClaudePlanStatus {
   message: string
 }
 
+export interface RendererErrorInput {
+  message: string
+  stack?: string
+  source?: string
+}
+
 export interface AppInfo {
   version: string
   platform: string
@@ -64,7 +71,26 @@ export interface AppInfo {
 
 /** The API exposed to the renderer as window.api. Every call goes through a validated IPC handler. */
 export interface RendererApi {
-  app: { info(): Promise<Result<AppInfo>> }
+  app: {
+    info(): Promise<Result<AppInfo>>
+    /** Local crash logs: how many and the newest. */
+    crashes(): Promise<Result<CrashSummary>>
+    openCrashes(): Promise<Result<true>>
+    openLogs(): Promise<Result<true>>
+    /** The window reports its own errors here so they land in the local crash folder. */
+    reportError(input: RendererErrorInput): Promise<Result<true>>
+  }
+  updates: {
+    state(): Promise<Result<UpdateState>>
+    /** Looks for a newer version. Never downloads. */
+    check(): Promise<Result<UpdateState>>
+    /** Downloads the found version, only when you press Download. */
+    download(): Promise<Result<UpdateState>>
+    /** Quits and installs, only when you press Restart and install. */
+    install(): Promise<Result<true>>
+    /** Calls back on every change. Returns a function that stops listening. */
+    onChange(fn: (s: UpdateState) => void): () => void
+  }
   settings: {
     get(): Promise<Result<Settings>>
     update(patch: SettingsPatch): Promise<Result<Settings>>
@@ -298,6 +324,14 @@ export interface RendererApi {
 
 export const CHANNELS = {
   appInfo: 'app:info',
+  appCrashes: 'app:crashes',
+  appOpenCrashes: 'app:open-crashes',
+  appOpenLogs: 'app:open-logs',
+  appReportError: 'app:report-error',
+  updatesState: 'updates:state',
+  updatesCheck: 'updates:check',
+  updatesDownload: 'updates:download',
+  updatesInstall: 'updates:install',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   secretsHas: 'secrets:has',
@@ -439,3 +473,6 @@ export const CHANNELS = {
   dashboardDecisions: 'dashboard:decisions',
   dashboardVideoApprovals: 'dashboard:video-approvals'
 } as const
+
+/** Pushed from the main process, not a request channel. */
+export const UPDATES_CHANGED = 'updates:changed'

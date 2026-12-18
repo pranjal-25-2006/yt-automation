@@ -6,7 +6,7 @@ brief → research → scripts → video → approval → scheduled posting → 
 Everything stays on the laptop. No GPU, no cloud server. Each user brings their own Anthropic,
 posting-provider and Meta credentials, stored in the OS keychain.
 
-Built in phases. **Phase 9 (this version): custom animation mode. Claude writes a new animation in code from the script, the app checks it and renders it in a locked-down worker, and good ones can be saved as templates. On top of Phase 8.**
+Built in phases. **Version 1.0 (Phase 10, this version): Windows and macOS installers, app updates that only install when you press, and crash logs that stay on this computer. On top of Phase 9 (custom animation mode).**
 
 ## Run it
 
@@ -21,6 +21,7 @@ npm run typecheck
 npm run eval       # script evals; skipped unless YTA_EVALS=1 and ANTHROPIC_API_KEY are set (paid)
 npm run build && npm start   # production build, then run it
 npm run dist:win   # Windows installer in dist/ (run on Windows)
+npm run dist:mac   # macOS dmg and zip in dist/ (run on a Mac)
 ```
 
 On Windows, `npm install` uses prebuilt binaries for SQLite and the keychain. If it ever tries to
@@ -344,6 +345,57 @@ Database migration `0008_analytics` adds a source to snapshots, last check and p
 Database migration `0009_animations` adds the `animations` table (code is frozen once saved; a change
 makes a new row) and lets a video version be a custom animation. It upgrades a Phase 8 database in place.
 
+## Phase 10: what works (installers, updates, crash logs)
+
+### Build the installers
+
+Run each on its own system, after `npm install`:
+
+| System | Command | What you get in `dist/` |
+| --- | --- | --- |
+| Windows | `npm run dist:win` | `yt-automation-Setup-1.0.0.exe` (64-bit) |
+| macOS | `npm run dist:mac` | a `.dmg` to install and a `.zip` for updates, for Intel and Apple Silicon |
+
+- **Windows installer:** you pick the folder, it adds Start menu and desktop shortcuts, installs for
+  your user only (no admin needed). Uninstalling keeps your data folder, so clients and videos survive
+  a reinstall. Without a code-signing certificate, Windows SmartScreen says "Windows protected your PC":
+  press **More info**, then **Run anyway**.
+- **macOS dmg:** drag the app to Applications. Without an Apple Developer ID the first open is blocked:
+  right-click the app, **Open**, then **Open** again (or System Settings > Privacy & Security >
+  **Open Anyway**).
+- Normal builds never upload anything (`--publish never`).
+
+### App updates
+
+- Settings > **App updates** shows your version and whether a newer one exists. **Check for updates**
+  looks right away; with the box ticked, the app also looks 30 seconds after it opens and every 6 hours.
+- **It never downloads or installs on its own.** A found update waits for **Download**, and a downloaded
+  one waits for **Restart and install**. The sidebar shows "Version X is ready to install" until then.
+  Your data folder stays where it is.
+- The check reads the newest release from a public, releases-only GitHub repo
+  (`pranjal-25-2006/yt-automation-releases`, set in `electron-builder.yml`). The source code stays in the
+  private repo. The check sends nothing about you or your clients.
+- **To publish an update:** raise `version` in `package.json`, then on each system run
+  `GH_TOKEN=<a token with repo access> npm run release:win` (or `release:mac`). That uploads the
+  installer and the update files as a GitHub release; installed apps find it on their next check.
+- **Before updates work for real:** the releases repo has to exist and hold a release. Until then the
+  check says "No app updates have been published yet." On macOS, installing an update needs the app to
+  be signed with a Developer ID; unsigned Macs can still download a new dmg by hand. Windows updates
+  work unsigned.
+- Dev builds and unpacked folders show "updates work in the installed app only".
+
+### Crash logs (local only)
+
+- Crashes and unexpected errors in the app, its window and its helper processes each become one text
+  file in the data folder's `logs/crashes/`. Native crashes leave a minidump in `logs/crashes/dumps/`.
+- **Nothing is uploaded.** The native crash reporter runs with uploads switched off, and the crash code
+  has no network code at all (a test checks this).
+- Secrets (API keys, tokens, anything saved in the keychain this session) are removed before a log is
+  written, and your home folder shows as `~`. The newest 50 logs are kept.
+- A window that crashes reloads by itself. Settings > **Crash logs** shows the count and the newest one,
+  with buttons to open the crash and app log folders, so you can send a log to someone yourself if you
+  choose to.
+
 ## Data folder
 
 | OS | Location |
@@ -352,13 +404,13 @@ makes a new row) and lets a video version be a custom animation. It upgrades a P
 | macOS | `~/Library/Application Support/yt-automation` |
 | Linux | `~/.config/yt-automation` |
 
-Inside: `yt-automation.sqlite`, `media/`, `renders/`, `exports/`, `logs/`, `tools/` (render browser and whisper).
+Inside: `yt-automation.sqlite`, `media/`, `renders/`, `exports/`, `logs/` (app log, and `crashes/`), `tools/` (render browser and whisper).
 
 ## Project layout
 
 ```
 src/shared/    pipeline statuses, Zod schemas, AI schemas, claims check, IPC types (used by both sides)
-src/main/      Electron main process: db, migrations, repos, keychain, logger, job queue, Claude service, IPC
+src/main/      Electron main process: db, migrations, repos, keychain, logger, crash logs, updater, job queue, Claude service, IPC
 src/preload/   the window.api bridge
 src/renderer/  React screens: onboarding, pipeline board, clients and client page, calendar, tasks, settings
 src/templates/ Remotion video templates and bundled Noto fonts (bundled by scripts/bundle-templates.mjs)
@@ -366,6 +418,7 @@ src/animation-runner/ the locked-down page that runs custom animation code (reso
 prompts/       versioned prompt files
 evals/         20 sample briefs, grader and the eval runner
 tests/         Vitest unit tests
+build/         app icon and macOS entitlements for electron-builder
 ```
 
 ## Tested so far
@@ -454,6 +507,15 @@ tests/         Vitest unit tests
   example, not a live Claude answer): the custom panel, "Show the code", "Render again" through the
   worker, and a new version from a saved template with new words. Claude did not write an animation
   for real here (no signed-in Claude on the build machine).
+- Phase 10 tests: crash files (secrets and home folder removed, version and stack kept, the newest 50
+  kept, two crashes in one second both saved and in order), the handlers for app errors, promise
+  errors, window crashes (reload, but not after a kill) and helper crashes, window error reports
+  (checked, flood limited), the updater never downloading or installing until asked, plain-words errors,
+  every new IPC channel, and the installer config. 275 tests pass in the app (1 skipped).
+- Phase 10 packaged app (headless Linux, unpacked build from the same config): it starts as 1.0.0 from
+  the packed archive, a real update check against GitHub says "No app updates have been published yet.",
+  and two window errors became two crash logs with the API key shown as [REDACTED]. The Windows and
+  macOS installers themselves were not built (each must be built on its own system).
 - Not yet run: real Meta, Buffer or Zernio numbers (needs the client's keys; tested with fake APIs).
 - Not yet run: a real `claude -p` call on your plan, the dashboard on Vercel, or a Vercel Blob upload.
 - Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
@@ -461,9 +523,11 @@ tests/         Vitest unit tests
 - Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
   a stand-in). The first real run will be on your laptop.
 - Not yet run: the paid eval against the real API.
-- Not yet verified: Windows Credential Manager, macOS Keychain, and the Windows/macOS installers.
+- Not yet verified: Windows Credential Manager, macOS Keychain, the Windows and macOS installers, and a
+  real update from one version to the next (needs the releases repo and two published versions).
 
 ## Coming next
 
-10 installers, auto-update and local crash logs.
+All the build phases in the spec are done. Open items: code-signing certificates for Windows and
+macOS, creating the public releases repo and publishing the first release, and testing on your laptop.
 A client's own API key for briefs that run without you pressing Run is not built yet.

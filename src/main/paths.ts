@@ -9,6 +9,8 @@ export interface AppPaths {
   exports: string
   logs: string
   logFile: string
+  /** Local crash logs, and the native crash reporter's dumps under crashes/dumps. Never uploaded. */
+  crashes: string
   /** Downloaded engines: the render browser and whisper.cpp with its models. */
   tools: string
 }
@@ -23,8 +25,9 @@ export function resolvePaths(root: string): AppPaths {
     exports: join(root, 'exports'),
     logs: join(root, 'logs'),
     logFile: join(root, 'logs', 'app.log'),
+    crashes: join(root, 'logs', 'crashes'),
     tools: join(root, 'tools')
   }
-  for (const dir of [p.root, p.media, p.renders, p.exports, p.logs, p.tools]) mkdirSync(dir, { recursive: true })
+  for (const dir of [p.root, p.media, p.renders, p.exports, p.logs, p.crashes, p.tools]) mkdirSync(dir, { recursive: true })
   return p
 }

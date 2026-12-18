@@ -7,6 +7,7 @@ import { Costs } from './routes/Costs'
 import { ClientPage } from './routes/ClientPage'
 import { Clients } from './routes/Clients'
 import { Pipeline } from './routes/Pipeline'
+import { useUpdateState } from './components/AppUpdates'
 import { SettingsPage } from './routes/Settings'
 import { Tasks } from './routes/Tasks'
 
@@ -32,6 +33,7 @@ export function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [route, setRoute] = useState<Route>({ page: 'pipeline' })
+  const update = useUpdateState()
 
   useEffect(() => {
     unwrap(api.settings.get()).then(setSettings, (e: Error) => setError(e.message))
@@ -61,7 +63,12 @@ export function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-foot muted">Phase 9 · local first</div>
+        {update?.status === 'ready' && (
+          <button className="btn small sidebar-update" onClick={() => setRoute({ page: 'settings' })}>
+            Version {update.version} is ready to install
+          </button>
+        )}
+        <div className="sidebar-foot muted">v1.0 · local first</div>
       </aside>
       <main className="content">
         {route.page === 'pipeline' && (

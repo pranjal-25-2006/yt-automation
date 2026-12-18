@@ -35,6 +35,8 @@ import type { AnimationService } from './services/animations'
 import { fromTemplateSchema, reviseAnimationSchema, saveTemplateSchema, setSlotsSchema, writeAnimationSchema } from '@shared/animation'
 import type { WeekService } from './services/week'
 import type { DashboardService } from './services/dashboard'
+import type { CrashLog } from './crash'
+import type { Updater } from './updater'
 
 export interface IpcDeps {
   clients: ClientsRepo
@@ -82,7 +84,21 @@ export interface IpcDeps {
   analytics?: AnalyticsService
   /** Phase 9 custom animations. Missing in tests that don't need them. */
   animations?: AnimationService
+  /** Phase 10 local crash logs. Missing in tests that don't need them. */
+  crash?: CrashLog
+  /** Phase 10 app updates. Missing in tests that don't need them. */
+  updater?: Updater
+  /** The data folder's logs folder. */
+  logsDir?: string
 }
+
+const rendererErrorSchema = z
+  .object({
+    message: z.string().max(2000),
+    stack: z.string().max(10_000).optional(),
+    source: z.string().max(300).optional()
+  })
+  .strict()
 
 type Handler = (...args: unknown[]) => unknown | Promise<unknown>
 
@@ -128,7 +144,49 @@ export function createHandlers(d: IpcDeps): Record<string, Handler> {
     if (!d.dashboard) throw new Error('The client dashboard is not available in this build.')
     return d.dashboard
   }
+  const crash = () => {
+    if (!d.crash) throw new Error('Crash logs are not available in this build.')
+    return d.crash
+  }
+  const updater = () => {
+    if (!d.updater) throw new Error('App updates are not available in this build.')
+    return d.updater
+  }
+  // A window stuck in an error loop must not fill the disk: at most 20 reports a minute.
+  let reportWindow = 0
+  let reportCount = 0
   const h: Record<string, Handler> = {
+    [CHANNELS.appCrashes]: () => crash().summary(),
+    [CHANNELS.appOpenCrashes]: async () => {
+      await d.openPath(crash().dir)
+      return true
+    },
+    [CHANNELS.appOpenLogs]: async () => {
+      if (!d.logsDir) throw new Error('The logs folder is not available in this build.')
+      await d.openPath(d.logsDir)
+      return true
+    },
+    [CHANNELS.appReportError]: (input) => {
+      const e = rendererErrorSchema.parse(input)
+      const t = Date.now()
+      if (t - reportWindow > 60_000) {
+        reportWindow = t
+        reportCount = 0
+      }
+      if (++reportCount > 20) return true
+      const err = new Error(e.message)
+      err.name = 'WindowError'
+      err.stack = e.stack
+      crash().write('renderer', err, { source: e.source })
+      return true
+    },
+    [CHANNELS.updatesState]: () => updater().state(),
+    [CHANNELS.updatesCheck]: () => updater().check(),
+    [CHANNELS.updatesDownload]: () => updater().download(),
+    [CHANNELS.updatesInstall]: () => {
+      updater().install()
+      return true
+    },
     [CHANNELS.appInfo]: () => ({ ...d.info(), keychainAvailable: (keychainOk ??= d.keychain.available()) }),
     [CHANNELS.settingsGet]: () => d.settings.get(),
     [CHANNELS.settingsUpdate]: (patch) => d.settings.update(settingsPatchSchema.parse(patch)),

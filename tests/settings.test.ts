@@ -17,7 +17,8 @@ describe('settings repo', () => {
       aiPrices: DEFAULT_PRICES,
       metaGraphVersion: 'v26.0',
       adLibraryCountries: ['IN'],
-      dashboardUrl: ''
+      dashboardUrl: '',
+      autoCheckUpdates: true
     })
   })
 

@@ -1,10 +1,30 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { CHANNELS, type RendererApi } from '../shared/ipc'
+import { CHANNELS, UPDATES_CHANGED, type RendererApi } from '../shared/ipc'
+import type { UpdateState } from '../shared/updates'
 
 const call = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
 
 const api: RendererApi = {
-  app: { info: () => call(CHANNELS.appInfo) },
+  app: {
+    info: () => call(CHANNELS.appInfo),
+    crashes: () => call(CHANNELS.appCrashes),
+    openCrashes: () => call(CHANNELS.appOpenCrashes),
+    openLogs: () => call(CHANNELS.appOpenLogs),
+    reportError: (input) => call(CHANNELS.appReportError, input)
+  },
+  updates: {
+    state: () => call(CHANNELS.updatesState),
+    check: () => call(CHANNELS.updatesCheck),
+    download: () => call(CHANNELS.updatesDownload),
+    install: () => call(CHANNELS.updatesInstall),
+    onChange: (fn) => {
+      const listener = (_e: unknown, s: UpdateState) => fn(s)
+      ipcRenderer.on(UPDATES_CHANGED, listener)
+      return () => {
+        ipcRenderer.removeListener(UPDATES_CHANGED, listener)
+      }
+    }
+  },
   settings: {
     get: () => call(CHANNELS.settingsGet),
     update: (patch) => call(CHANNELS.settingsUpdate, patch)

@@ -298,3 +298,8 @@ code.select { user-select: all; font-size: 14px; }
 .field.inline { display: inline-flex; flex-direction: column; gap: 4px; }
 .field.inline input { width: 120px; }
 .code-view { max-height: 320px; overflow: auto; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 11px; line-height: 1.45; white-space: pre; }
+
+/* Phase 10: update download bar and sidebar hint */
+.update-bar { height: 6px; border-radius: 3px; background: var(--border, #2a2f3a); overflow: hidden; }
+.update-bar > div { height: 100%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); transition: width 0.3s; }
+.sidebar-update { margin: 0 12px 8px; font-size: 12px; text-align: left; }

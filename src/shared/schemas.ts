@@ -58,7 +58,9 @@ const settingsFields = {
   /** Countries searched in the Ad Library unless a search picks others. */
   adLibraryCountries: z.array(countryCodeSchema).min(1).max(10),
   /** Address of the client dashboard (a separate web app), or empty when not used. */
-  dashboardUrl: z.union([z.literal(''), z.string().trim().url().max(300).regex(/^https?:\/\//, 'Use an https:// address')])
+  dashboardUrl: z.union([z.literal(''), z.string().trim().url().max(300).regex(/^https?:\/\//, 'Use an https:// address')]),
+  /** Look for a newer app version when the app opens and every 6 hours. Never downloads on its own. */
+  autoCheckUpdates: z.boolean()
 }
 export const settingsSchema = z.object({
   inrPerUsd: settingsFields.inrPerUsd.default(85),
@@ -72,7 +74,8 @@ export const settingsSchema = z.object({
   aiPrices: settingsFields.aiPrices.default(() => structuredClone(DEFAULT_PRICES)),
   metaGraphVersion: settingsFields.metaGraphVersion.default(DEFAULT_META_GRAPH_VERSION),
   adLibraryCountries: settingsFields.adLibraryCountries.default(() => ['IN']),
-  dashboardUrl: settingsFields.dashboardUrl.default('')
+  dashboardUrl: settingsFields.dashboardUrl.default(''),
+  autoCheckUpdates: settingsFields.autoCheckUpdates.default(true)
 })
 export type Settings = z.infer<typeof settingsSchema>
 /**
