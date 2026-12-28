@@ -13,7 +13,8 @@ Built in phases. **Version 1.0 (Phase 10, this version): Windows and macOS insta
 Needs Node.js 20 or newer (22 LTS recommended) and Git.
 
 ```bash
-npm install        # also rebuilds native modules (SQLite) for Electron
+npm install        # nothing is compiled: SQLite and the keychain ship ready-made
+npm run setup      # once after each install: downloads Electron, ffmpeg and esbuild
 npm run dev        # opens the app with hot reload
 npm test           # unit tests (run inside Electron's Node, same as the app)
 npm run bundle:templates && npm run test:render   # renders all 5 templates at 3 sizes (about 3 min)
@@ -24,8 +25,8 @@ npm run dist:win   # Windows installer in dist/ (run on Windows)
 npm run dist:mac   # macOS dmg and zip in dist/ (run on a Mac)
 ```
 
-On Windows, `npm install` uses prebuilt binaries for SQLite and the keychain. If it ever tries to
-compile, install "Desktop development with C++" from Visual Studio Build Tools and run it again.
+Install scripts are off (`.npmrc`), so `npm install` never tries to compile and packages can't run code
+while installing. `npm run setup` runs the three downloads the app needs.
 
 ## Phase 1: what works
 
@@ -349,7 +350,7 @@ makes a new row) and lets a video version be a custom animation. It upgrades a P
 
 ### Build the installers
 
-Run each on its own system, after `npm install`:
+Run each on its own system, after `npm install` and `npm run setup`:
 
 | System | Command | What you get in `dist/` |
 | --- | --- | --- |
