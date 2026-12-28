@@ -518,13 +518,15 @@ build/         app icon and macOS entitlements for electron-builder
   and two window errors became two crash logs with the API key shown as [REDACTED]. The Windows and
   macOS installers themselves were not built (each must be built on its own system).
 - Not yet run: real Meta, Buffer or Zernio numbers (needs the client's keys; tested with fake APIs).
-- Not yet run: a real `claude -p` call on your plan, the dashboard on Vercel, or a Vercel Blob upload.
+- Not yet run: a real `claude -p` call on your plan, or a Vercel Blob upload.
 - Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
 - Not yet run: a real Ad Library search (needs your Meta token; tested with a fake API).
-- Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
-  a stand-in). The first real run will be on your laptop.
+- Windows 11 laptop (29 December 2026): all app and dashboard tests, all 5 templates at 3 sizes, the
+  installer build, the packaged app starting, the Credential Manager round trip, whisper.cpp captions on
+  an English voice clip (`real captions` in `tests/video.test.ts`), and the dashboard live on Vercel with
+  Neon: login, approval, brief and a sync from the app. Hindi captions are not tested yet.
 - Not yet run: the paid eval against the real API.
-- Not yet verified: Windows Credential Manager, macOS Keychain, the Windows and macOS installers, and a
+- Not yet verified: running the Windows installer, the macOS Keychain and installer, and a
   real update from one version to the next (needs the releases repo and two published versions).
 
 ## Coming next
