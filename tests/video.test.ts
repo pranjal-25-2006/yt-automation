@@ -511,3 +511,19 @@ describe('whisper download errors', () => {
     expect(friendlyDownloadError(new Error('make: not found'), 'x').message).toBe('make: not found')
   })
 })
+
+// Downloads whisper.cpp and the base model (about 150 MB), so it only runs when asked:
+// YTA_WHISPER_WAV=<16 kHz speech file> YTA_WHISPER_TEXT="a word that is said" npm test -- tests/video.test.ts -t "real captions"
+describe.skipIf(!process.env.YTA_WHISPER_WAV)('real captions', () => {
+  it('downloads whisper.cpp into a folder with a space and times the spoken words', async () => {
+    const { ensureWhisper, loadWhisperDeps, transcribeWav } = await import('../src/main/video/whisper')
+    const tools = process.env.YTA_WHISPER_TOOLS ?? join(mkdtempSync(join(tmpdir(), 'yta-whisper-')), 'yt automation', 'tools')
+    const deps = await loadWhisperDeps()
+    await ensureWhisper(tools, 'base', deps)
+    const words = await transcribeWav(tools, process.env.YTA_WHISPER_WAV!, 'base', 'en', deps)
+    console.log(words.map((w) => `${w.text}@${w.startMs}`).join(' '))
+    expect(words.length).toBeGreaterThan(5)
+    expect(words.map((w) => w.text.toLowerCase()).join(' ')).toContain((process.env.YTA_WHISPER_TEXT ?? '').toLowerCase())
+    for (let i = 1; i < words.length; i++) expect(words[i]!.startMs).toBeGreaterThanOrEqual(words[i - 1]!.startMs)
+  }, 900_000)
+})

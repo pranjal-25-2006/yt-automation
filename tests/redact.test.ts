@@ -33,4 +33,11 @@ describe('log redaction', () => {
   it('leaves ordinary text alone', () => {
     expect(redact('Rendered reel for Wedding Surat in 42s')).toBe('Rendered reel for Wedding Surat in 42s')
   })
+
+  it('drops the header dump of a failed web request, cookies included, and keeps the reason', () => {
+    const line = redact('ERROR updater Error: HttpError: 404 \n"method: GET url: https://example.com/a"\nHeaders: {\n  "server": "x",\n  "set-cookie": [\n    "_gh_sess=abc%3D; path=/"\n  ]\n}\n    at step (a.js:1:2)')
+    expect(line).not.toMatch(/set-cookie|_gh_sess|"server"/)
+    expect(line).toContain('HttpError: 404')
+    expect(line).toContain('at step (a.js:1:2)')
+  })
 })

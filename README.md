@@ -13,7 +13,8 @@ Built in phases. **Version 1.0 (Phase 10, this version): Windows and macOS insta
 Needs Node.js 20 or newer (22 LTS recommended) and Git.
 
 ```bash
-npm install        # also rebuilds native modules (SQLite) for Electron
+npm ci             # nothing is compiled: SQLite and the keychain ship ready-made
+npm run setup      # once after each install: downloads Electron, ffmpeg and esbuild
 npm run dev        # opens the app with hot reload
 npm test           # unit tests (run inside Electron's Node, same as the app)
 npm run bundle:templates && npm run test:render   # renders all 5 templates at 3 sizes (about 3 min)
@@ -24,8 +25,11 @@ npm run dist:win   # Windows installer in dist/ (run on Windows)
 npm run dist:mac   # macOS dmg and zip in dist/ (run on a Mac)
 ```
 
-On Windows, `npm install` uses prebuilt binaries for SQLite and the keychain. If it ever tries to
-compile, install "Desktop development with C++" from Visual Studio Build Tools and run it again.
+Install scripts are off (`.npmrc`), so installing never tries to compile and packages can't run code
+while installing. `npm run setup` runs the three downloads the app needs.
+
+Use `npm ci`, not `npm install`, unless you are changing packages: on Windows, `npm install` drops
+Linux-only entries from the lock file, and then the GitHub checks fail.
 
 ## Phase 1: what works
 
@@ -349,7 +353,7 @@ makes a new row) and lets a video version be a custom animation. It upgrades a P
 
 ### Build the installers
 
-Run each on its own system, after `npm install`:
+Run each on its own system, after `npm install` and `npm run setup`:
 
 | System | Command | What you get in `dist/` |
 | --- | --- | --- |
@@ -517,13 +521,15 @@ build/         app icon and macOS entitlements for electron-builder
   and two window errors became two crash logs with the API key shown as [REDACTED]. The Windows and
   macOS installers themselves were not built (each must be built on its own system).
 - Not yet run: real Meta, Buffer or Zernio numbers (needs the client's keys; tested with fake APIs).
-- Not yet run: a real `claude -p` call on your plan, the dashboard on Vercel, or a Vercel Blob upload.
+- Not yet run: a real `claude -p` call on your plan, or a Vercel Blob upload.
 - Not yet run: real Buffer, Zernio or Meta posting (needs the client's keys; tested with fake APIs).
 - Not yet run: a real Ad Library search (needs your Meta token; tested with a fake API).
-- Not yet run: whisper.cpp captions for real (the download is blocked in the build sandbox; tested with
-  a stand-in). The first real run will be on your laptop.
+- Windows 11 laptop (29 December 2026): all app and dashboard tests, all 5 templates at 3 sizes, the
+  installer build, the packaged app starting, the Credential Manager round trip, whisper.cpp captions on
+  an English voice clip (`real captions` in `tests/video.test.ts`), and the dashboard live on Vercel with
+  Neon: login, approval, brief and a sync from the app. Hindi captions are not tested yet.
 - Not yet run: the paid eval against the real API.
-- Not yet verified: Windows Credential Manager, macOS Keychain, the Windows and macOS installers, and a
+- Not yet verified: running the Windows installer, the macOS Keychain and installer, and a
   real update from one version to the next (needs the releases repo and two published versions).
 
 ## Coming next

@@ -1,0 +1,2 @@
+# Keep prompt files with LF on Windows too: tests read code blocks out of them.
+prompts/*.md text eol=lf

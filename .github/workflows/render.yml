@@ -30,6 +30,8 @@ jobs:
 
       - run: npm ci
 
+      - run: npm run setup
+
       - run: npm run typecheck
 
       - name: Unit tests

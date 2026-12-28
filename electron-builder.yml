@@ -74,4 +74,4 @@ linux:
   icon: build/icon.png
   target: AppImage
   category: Office
-npmRebuild: true
+npmRebuild: false

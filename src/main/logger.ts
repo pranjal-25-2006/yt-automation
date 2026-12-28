@@ -8,6 +8,9 @@ const PATTERNS: RegExp[] = [
   /\bEAA[A-Za-z0-9]{20,}/g // Meta access tokens
 ]
 
+/** The response headers electron-updater adds to a failed request. Long, and they hold cookies. */
+const HEADER_DUMP = /\n?Headers: \{\n[\s\S]*?\n\}/g
+
 const known = new Set<string>()
 
 /** Register a secret value at runtime so it is masked even if it matches no pattern. */
@@ -16,7 +19,7 @@ export function registerSecret(value: string | null | undefined): void {
 }
 
 export function redact(input: string): string {
-  let out = input
+  let out = input.replace(HEADER_DUMP, '')
   for (const s of known) out = out.split(s).join('[REDACTED]')
   for (const re of PATTERNS) out = out.replace(re, '[REDACTED]')
   return out
