@@ -13,7 +13,7 @@ Built in phases. **Version 1.0 (Phase 10, this version): Windows and macOS insta
 Needs Node.js 20 or newer (22 LTS recommended) and Git.
 
 ```bash
-npm install        # nothing is compiled: SQLite and the keychain ship ready-made
+npm ci             # nothing is compiled: SQLite and the keychain ship ready-made
 npm run setup      # once after each install: downloads Electron, ffmpeg and esbuild
 npm run dev        # opens the app with hot reload
 npm test           # unit tests (run inside Electron's Node, same as the app)
@@ -25,8 +25,11 @@ npm run dist:win   # Windows installer in dist/ (run on Windows)
 npm run dist:mac   # macOS dmg and zip in dist/ (run on a Mac)
 ```
 
-Install scripts are off (`.npmrc`), so `npm install` never tries to compile and packages can't run code
+Install scripts are off (`.npmrc`), so installing never tries to compile and packages can't run code
 while installing. `npm run setup` runs the three downloads the app needs.
+
+Use `npm ci`, not `npm install`, unless you are changing packages: on Windows, `npm install` drops
+Linux-only entries from the lock file, and then the GitHub checks fail.
 
 ## Phase 1: what works
 
